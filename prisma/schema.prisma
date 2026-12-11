@@ -1,0 +1,954 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RecordStatus {
+  active
+  inactive
+}
+
+enum RoomStatus {
+  active
+  inactive
+  maintenance
+}
+
+enum RentalStatus {
+  draft
+  active
+  expired
+  terminated
+  cancelled
+}
+
+enum ResidentStatus {
+  active
+  inactive
+}
+
+enum InvoiceStatus {
+  draft
+  unpaid
+  partial
+  paid
+  overdue
+  cancelled
+}
+
+enum InvoiceItemType {
+  rent
+  electricity
+  water
+  deposit
+  penalty
+  discount
+  other
+}
+
+enum PaymentStatus {
+  pending
+  success
+  failed
+  expired
+  refunded
+}
+
+enum PaymentMethodType {
+  cash
+  bank_transfer
+  virtual_account
+  ewallet
+  qris
+  other
+}
+
+enum UtilityType {
+  electricity
+  water
+}
+
+enum UtilityBillingType {
+  included
+  fixed
+  metered
+}
+
+enum UtilityReadingStatus {
+  draft
+  confirmed
+  invoiced
+}
+
+enum AccessStatus {
+  pending
+  active
+  suspended
+  revoked
+  expired
+}
+
+enum CredentialType {
+  pin
+  ekey
+  card
+  fingerprint
+}
+
+enum CredentialStatus {
+  pending
+  active
+  revoked
+  expired
+  failed
+}
+
+enum LockDeviceStatus {
+  active
+  inactive
+  maintenance
+}
+
+enum DeviceOnlineStatus {
+  online
+  offline
+  unknown
+}
+
+enum LockCommandType {
+  create_pin
+  delete_pin
+  create_ekey
+  revoke_ekey
+  unlock
+  sync
+}
+
+enum LockCommandStatus {
+  queued
+  processing
+  accepted
+  success
+  failed
+}
+
+enum WebhookStatus {
+  received
+  processing
+  processed
+  failed
+  ignored
+}
+
+enum AutomationStatus {
+  active
+  inactive
+}
+
+enum AutomationLogStatus {
+  pending
+  success
+  failed
+  skipped
+}
+
+enum NotificationChannel {
+  email
+  sms
+  whatsapp
+  push
+  in_app
+}
+
+enum NotificationStatus {
+  queued
+  sent
+  failed
+}
+
+enum OutboxStatus {
+  pending
+  processing
+  completed
+  failed
+}
+
+model Organization {
+  id        String       @id @default(uuid()) @db.Uuid
+  name      String
+  email     String?
+  phone     String?
+  status    RecordStatus @default(active)
+  createdAt DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @db.Timestamptz(6)
+
+  properties    Property[]
+  members       OrganizationMember[]
+  roles         Role[]
+  residents     Resident[]
+  rentals       Rental[]
+  payments      Payment[]
+  lockAccounts  LockAccount[]
+  activityLogs  ActivityLog[]
+  notifications NotificationLog[]
+  outboxEvents  OutboxEvent[]
+
+  @@map("organizations")
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  email     String   @unique
+  password  String
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  memberships  OrganizationMember[]
+  resident     Resident?
+  activityLogs ActivityLog[]
+
+  @@map("users")
+}
+
+model OrganizationMember {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  userId         String   @db.Uuid
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  organization Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roles        OrganizationMemberRole[]
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+// -----------------------------------------------------------------------------
+// RBAC (organization-scoped roles + global permission catalog)
+// Seed permissions centrally; create roles such as owner, admin, staff per org.
+// -----------------------------------------------------------------------------
+
+model Role {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  code           String   @db.VarChar(80)
+  name           String   @db.VarChar(120)
+  description    String?
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+
+  organization Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  permissions  RolePermission[]
+  members      OrganizationMemberRole[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, isActive])
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(120)
+  module      String   @db.VarChar(80)
+  name        String   @db.VarChar(120)
+  description String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  roles RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String   @id @default(uuid()) @db.Uuid
+  roleId       String   @db.Uuid
+  permissionId String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model OrganizationMemberRole {
+  id                   String   @id @default(uuid()) @db.Uuid
+  organizationMemberId String   @db.Uuid
+  roleId               String   @db.Uuid
+  assignedAt           DateTime @default(now()) @db.Timestamptz(6)
+
+  member OrganizationMember @relation(fields: [organizationMemberId], references: [id], onDelete: Cascade)
+  role   Role               @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationMemberId, roleId])
+  @@index([roleId])
+  @@map("organization_member_roles")
+}
+
+model Property {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  code           String
+  name           String
+  address        String?
+  city           String?
+  province       String?
+  postalCode     String?
+  status         RecordStatus @default(active)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  settings        PropertySetting?
+  buildings       Building[]
+  roomTypes       RoomType[]
+  rentals         Rental[]
+  billingPeriods  BillingPeriod[]
+  automationRules AutomationRule[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+  @@map("properties")
+}
+
+model PropertySetting {
+  id                   String   @id @default(uuid()) @db.Uuid
+  propertyId           String   @unique @db.Uuid
+  timezone             String   @default("Asia/Jakarta")
+  gracePeriodDays      Int      @default(3)
+  autoSuspendAccess    Boolean  @default(false)
+  invoiceGenerationDay Int      @default(1)
+  defaultDueDay        Int      @default(5)
+  lateFeeType          String   @default("fixed")
+  lateFeeValue         Decimal  @default(0) @db.Decimal(15, 2)
+  createdAt            DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(6)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@map("property_settings")
+}
+
+model Building {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @db.Uuid
+  code       String
+  name       String
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  floors   Floor[]
+
+  @@unique([propertyId, code])
+  @@map("buildings")
+}
+
+model Floor {
+  id          String   @id @default(uuid()) @db.Uuid
+  buildingId  String   @db.Uuid
+  floorNumber Int
+  name        String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  rooms    Room[]
+
+  @@unique([buildingId, floorNumber])
+  @@map("floors")
+}
+
+model RoomType {
+  id          String   @id @default(uuid()) @db.Uuid
+  propertyId  String   @db.Uuid
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  rooms    Room[]
+
+  @@unique([propertyId, name])
+  @@map("room_types")
+}
+
+model Room {
+  id            String     @id @default(uuid()) @db.Uuid
+  floorId       String     @db.Uuid
+  roomTypeId    String     @db.Uuid
+  code          String
+  name          String?
+  capacity      Int        @default(1)
+  monthlyPrice  Decimal    @default(0) @db.Decimal(15, 2)
+  depositAmount Decimal    @default(0) @db.Decimal(15, 2)
+  status        RoomStatus @default(active)
+  createdAt     DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime   @updatedAt @db.Timestamptz(6)
+
+  floor           Floor               @relation(fields: [floorId], references: [id], onDelete: Restrict)
+  roomType        RoomType            @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
+  rentals         Rental[]
+  utilityConfigs  RoomUtilityConfig[]
+  utilityMeters   UtilityMeter[]
+  lockAssignments LockDeviceRoom[]
+
+  @@unique([floorId, code])
+  @@index([roomTypeId, status])
+  @@map("rooms")
+}
+
+model Resident {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @db.Uuid
+  userId         String?        @unique @db.Uuid
+  residentCode   String
+  fullName       String
+  nik            String?
+  phone          String?
+  email          String?
+  emergencyName  String?
+  emergencyPhone String?
+  status         ResidentStatus @default(active)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
+
+  organization  Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user          User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  rentalLinks   RentalResident[]
+  payments      Payment[]
+  accessGrants  AccessGrant[]
+  notifications NotificationLog[]
+
+  @@unique([organizationId, residentCode])
+  @@unique([organizationId, nik])
+  @@index([organizationId, fullName])
+  @@map("residents")
+}
+
+model Rental {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  propertyId     String       @db.Uuid
+  roomId         String       @db.Uuid
+  rentalCode     String
+  startDate      DateTime     @db.Date
+  endDate        DateTime?    @db.Date
+  billingDay     Int          @default(1)
+  rentalPrice    Decimal      @db.Decimal(15, 2)
+  depositAmount  Decimal      @default(0) @db.Decimal(15, 2)
+  notes          String?
+  status         RentalStatus @default(draft)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  property     Property         @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  room         Room             @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  residents    RentalResident[]
+  invoices     Invoice[]
+  accessGrants AccessGrant[]
+
+  @@unique([organizationId, rentalCode])
+  @@index([propertyId, roomId, status])
+  @@index([startDate, endDate])
+  @@map("rentals")
+}
+
+model RentalResident {
+  id         String         @id @default(uuid()) @db.Uuid
+  rentalId   String         @db.Uuid
+  residentId String         @db.Uuid
+  isPrimary  Boolean        @default(false)
+  joinedAt   DateTime       @default(now()) @db.Timestamptz(6)
+  leftAt     DateTime?      @db.Timestamptz(6)
+  status     ResidentStatus @default(active)
+
+  rental       Rental        @relation(fields: [rentalId], references: [id], onDelete: Cascade)
+  resident     Resident      @relation(fields: [residentId], references: [id], onDelete: Restrict)
+  accessGrants AccessGrant[]
+
+  @@unique([rentalId, residentId])
+  @@index([residentId, status])
+  @@map("rental_residents")
+}
+
+model BillingPeriod {
+  id          String   @id @default(uuid()) @db.Uuid
+  propertyId  String   @db.Uuid
+  periodMonth Int
+  periodYear  Int
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  property Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  invoices Invoice[]
+
+  @@unique([propertyId, periodMonth, periodYear])
+  @@map("billing_periods")
+}
+
+model Invoice {
+  id              String        @id @default(uuid()) @db.Uuid
+  rentalId        String        @db.Uuid
+  billingPeriodId String        @db.Uuid
+  invoiceNumber   String        @unique
+  issueDate       DateTime      @db.Date
+  dueDate         DateTime      @db.Date
+  subtotal        Decimal       @default(0) @db.Decimal(15, 2)
+  discountAmount  Decimal       @default(0) @db.Decimal(15, 2)
+  penaltyAmount   Decimal       @default(0) @db.Decimal(15, 2)
+  totalAmount     Decimal       @default(0) @db.Decimal(15, 2)
+  paidAmount      Decimal       @default(0) @db.Decimal(15, 2)
+  status          InvoiceStatus @default(draft)
+  notes           String?
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+
+  rental        Rental              @relation(fields: [rentalId], references: [id], onDelete: Restrict)
+  billingPeriod BillingPeriod       @relation(fields: [billingPeriodId], references: [id], onDelete: Restrict)
+  items         InvoiceItem[]
+  allocations   PaymentAllocation[]
+
+  @@unique([rentalId, billingPeriodId])
+  @@index([status, dueDate])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id               String          @id @default(uuid()) @db.Uuid
+  invoiceId        String          @db.Uuid
+  utilityReadingId String?         @unique @db.Uuid
+  itemType         InvoiceItemType @default(other)
+  description      String
+  quantity         Decimal         @default(1) @db.Decimal(15, 3)
+  unitPrice        Decimal         @default(0) @db.Decimal(15, 2)
+  totalPrice       Decimal         @default(0) @db.Decimal(15, 2)
+  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
+
+  invoice        Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  utilityReading UtilityReading? @relation(fields: [utilityReadingId], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @db.Uuid
+  residentId     String            @db.Uuid
+  paymentNumber  String            @unique
+  amount         Decimal           @db.Decimal(15, 2)
+  method         PaymentMethodType
+  paidAt         DateTime?         @db.Timestamptz(6)
+  status         PaymentStatus     @default(pending)
+  notes          String?
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(6)
+
+  organization        Organization                @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  resident            Resident                    @relation(fields: [residentId], references: [id], onDelete: Restrict)
+  allocations         PaymentAllocation[]
+  gatewayTransactions PaymentGatewayTransaction[]
+
+  @@index([organizationId, status, createdAt])
+  @@index([residentId, createdAt])
+  @@map("payments")
+}
+
+model PaymentAllocation {
+  id        String   @id @default(uuid()) @db.Uuid
+  paymentId String   @db.Uuid
+  invoiceId String   @db.Uuid
+  amount    Decimal  @db.Decimal(15, 2)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, invoiceId])
+  @@index([invoiceId])
+  @@map("payment_allocations")
+}
+
+model PaymentGatewayTransaction {
+  id                    String    @id @default(uuid()) @db.Uuid
+  paymentId             String    @db.Uuid
+  provider              String
+  externalTransactionId String?
+  externalReference     String?
+  paymentUrl            String?
+  status                String
+  expiresAt             DateTime? @db.Timestamptz(6)
+  paidAt                DateTime? @db.Timestamptz(6)
+  rawResponse           Json?
+  createdAt             DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(6)
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, externalTransactionId])
+  @@unique([provider, externalReference])
+  @@index([paymentId, status])
+  @@map("payment_gateway_transactions")
+}
+
+model PaymentWebhook {
+  id             String        @id @default(uuid()) @db.Uuid
+  provider       String
+  eventId        String
+  eventType      String?
+  status         WebhookStatus @default(received)
+  payload        Json
+  signatureValid Boolean?
+  receivedAt     DateTime      @default(now()) @db.Timestamptz(6)
+  processedAt    DateTime?     @db.Timestamptz(6)
+  errorMessage   String?
+
+  @@unique([provider, eventId])
+  @@index([status, receivedAt])
+  @@map("payment_webhooks")
+}
+
+model RoomUtilityConfig {
+  id             String             @id @default(uuid()) @db.Uuid
+  roomId         String             @db.Uuid
+  utilityType    UtilityType
+  billingType    UtilityBillingType
+  fixedAmount    Decimal?           @db.Decimal(15, 2)
+  unitPrice      Decimal?           @db.Decimal(15, 2)
+  effectiveFrom  DateTime           @default(now()) @db.Date
+  effectiveUntil DateTime?          @db.Date
+  isActive       Boolean            @default(true)
+  createdAt      DateTime           @default(now()) @db.Timestamptz(6)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, utilityType, isActive])
+  @@map("room_utility_configs")
+}
+
+model UtilityMeter {
+  id          String      @id @default(uuid()) @db.Uuid
+  roomId      String      @db.Uuid
+  utilityType UtilityType
+  meterNumber String
+  unit        String      @default("kWh")
+  isActive    Boolean     @default(true)
+  installedAt DateTime?   @db.Date
+  createdAt   DateTime    @default(now()) @db.Timestamptz(6)
+
+  room     Room             @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  readings UtilityReading[]
+
+  @@unique([roomId, utilityType, meterNumber])
+  @@index([roomId, isActive])
+  @@map("utility_meters")
+}
+
+model UtilityReading {
+  id             String               @id @default(uuid()) @db.Uuid
+  utilityMeterId String               @db.Uuid
+  readingDate    DateTime             @db.Date
+  previousValue  Decimal              @db.Decimal(15, 3)
+  currentValue   Decimal              @db.Decimal(15, 3)
+  consumption    Decimal              @db.Decimal(15, 3)
+  unitPrice      Decimal?             @db.Decimal(15, 2)
+  status         UtilityReadingStatus @default(draft)
+  notes          String?
+  createdAt      DateTime             @default(now()) @db.Timestamptz(6)
+
+  utilityMeter UtilityMeter @relation(fields: [utilityMeterId], references: [id], onDelete: Restrict)
+  invoiceItem  InvoiceItem?
+
+  @@unique([utilityMeterId, readingDate])
+  @@index([status, readingDate])
+  @@map("utility_readings")
+}
+
+model LockProvider {
+  id        String       @id @default(uuid()) @db.Uuid
+  code      String       @unique
+  name      String
+  status    RecordStatus @default(active)
+  createdAt DateTime     @default(now()) @db.Timestamptz(6)
+
+  accounts LockAccount[]
+
+  @@map("lock_providers")
+}
+
+model LockAccount {
+  id                    String       @id @default(uuid()) @db.Uuid
+  organizationId        String       @db.Uuid
+  providerId            String       @db.Uuid
+  accountName           String
+  externalUserId        String?
+  accessTokenEncrypted  String?
+  refreshTokenEncrypted String?
+  tokenExpiresAt        DateTime?    @db.Timestamptz(6)
+  status                RecordStatus @default(active)
+  createdAt             DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime     @updatedAt @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider     LockProvider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  devices      LockDevice[]
+
+  @@unique([organizationId, providerId, externalUserId])
+  @@map("lock_accounts")
+}
+
+model LockDevice {
+  id             String             @id @default(uuid()) @db.Uuid
+  accountId      String             @db.Uuid
+  externalLockId String
+  lockName       String
+  modelNumber    String?
+  batteryLevel   Int?
+  onlineStatus   DeviceOnlineStatus @default(unknown)
+  lastSeenAt     DateTime?          @db.Timestamptz(6)
+  status         LockDeviceStatus   @default(active)
+  createdAt      DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime           @updatedAt @db.Timestamptz(6)
+
+  account         LockAccount      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  roomAssignments LockDeviceRoom[]
+  accessGrants    AccessGrant[]
+  commands        LockCommand[]
+  events          LockEvent[]
+  syncLogs        LockSyncLog[]
+
+  @@unique([accountId, externalLockId])
+  @@index([status, onlineStatus])
+  @@map("lock_devices")
+}
+
+model LockDeviceRoom {
+  id           String    @id @default(uuid()) @db.Uuid
+  roomId       String    @db.Uuid
+  lockDeviceId String    @db.Uuid
+  deviceRole   String    @default("main_door")
+  assignedAt   DateTime  @default(now()) @db.Timestamptz(6)
+  unassignedAt DateTime? @db.Timestamptz(6)
+  isActive     Boolean   @default(true)
+
+  room       Room       @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  lockDevice LockDevice @relation(fields: [lockDeviceId], references: [id], onDelete: Restrict)
+
+  @@index([roomId, isActive])
+  @@index([lockDeviceId, isActive])
+  @@map("lock_device_rooms")
+}
+
+model AccessGrant {
+  id               String       @id @default(uuid()) @db.Uuid
+  rentalId         String       @db.Uuid
+  rentalResidentId String       @db.Uuid
+  residentId       String       @db.Uuid
+  lockDeviceId     String       @db.Uuid
+  validFrom        DateTime     @db.Timestamptz(6)
+  validUntil       DateTime?    @db.Timestamptz(6)
+  status           AccessStatus @default(pending)
+  suspendedAt      DateTime?    @db.Timestamptz(6)
+  revokedAt        DateTime?    @db.Timestamptz(6)
+  createdAt        DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(6)
+
+  rental         Rental           @relation(fields: [rentalId], references: [id], onDelete: Restrict)
+  rentalResident RentalResident   @relation(fields: [rentalResidentId], references: [id], onDelete: Restrict)
+  resident       Resident         @relation(fields: [residentId], references: [id], onDelete: Restrict)
+  lockDevice     LockDevice       @relation(fields: [lockDeviceId], references: [id], onDelete: Restrict)
+  credentials    LockCredential[]
+  commands       LockCommand[]
+
+  @@index([rentalId, status])
+  @@index([residentId, status])
+  @@index([lockDeviceId, status])
+  @@map("access_grants")
+}
+
+model LockCredential {
+  id                   String           @id @default(uuid()) @db.Uuid
+  accessGrantId        String           @db.Uuid
+  credentialType       CredentialType
+  externalCredentialId String?
+  credentialName       String?
+  validFrom            DateTime?        @db.Timestamptz(6)
+  validUntil           DateTime?        @db.Timestamptz(6)
+  status               CredentialStatus @default(pending)
+  lastSyncedAt         DateTime?        @db.Timestamptz(6)
+  createdAt            DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime         @updatedAt @db.Timestamptz(6)
+
+  accessGrant AccessGrant @relation(fields: [accessGrantId], references: [id], onDelete: Cascade)
+
+  @@index([accessGrantId, status])
+  @@map("lock_credentials")
+}
+
+model LockCommand {
+  id                String            @id @default(uuid()) @db.Uuid
+  lockDeviceId      String            @db.Uuid
+  accessGrantId     String?           @db.Uuid
+  commandType       LockCommandType
+  idempotencyKey    String            @unique
+  payload           Json?
+  providerRequestId String?
+  status            LockCommandStatus @default(queued)
+  retryCount        Int               @default(0)
+  requestedAt       DateTime          @default(now()) @db.Timestamptz(6)
+  executedAt        DateTime?         @db.Timestamptz(6)
+  confirmedAt       DateTime?         @db.Timestamptz(6)
+  errorMessage      String?
+  response          Json?
+
+  lockDevice  LockDevice   @relation(fields: [lockDeviceId], references: [id], onDelete: Restrict)
+  accessGrant AccessGrant? @relation(fields: [accessGrantId], references: [id], onDelete: SetNull)
+
+  @@index([status, requestedAt])
+  @@index([lockDeviceId, requestedAt])
+  @@map("lock_commands")
+}
+
+model LockEvent {
+  id           String   @id @default(uuid()) @db.Uuid
+  lockDeviceId String   @db.Uuid
+  eventType    String
+  eventAt      DateTime @db.Timestamptz(6)
+  rawData      Json?
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  lockDevice LockDevice @relation(fields: [lockDeviceId], references: [id], onDelete: Cascade)
+
+  @@index([lockDeviceId, eventAt])
+  @@map("lock_events")
+}
+
+model LockSyncLog {
+  id           String    @id @default(uuid()) @db.Uuid
+  lockDeviceId String    @db.Uuid
+  syncType     String
+  status       String
+  message      String?
+  requestData  Json?
+  responseData Json?
+  startedAt    DateTime  @default(now()) @db.Timestamptz(6)
+  finishedAt   DateTime? @db.Timestamptz(6)
+
+  lockDevice LockDevice @relation(fields: [lockDeviceId], references: [id], onDelete: Cascade)
+
+  @@index([lockDeviceId, startedAt])
+  @@map("lock_sync_logs")
+}
+
+model AutomationRule {
+  id          String           @id @default(uuid()) @db.Uuid
+  propertyId  String           @db.Uuid
+  name        String
+  triggerType String
+  conditions  Json?
+  actions     Json
+  status      AutomationStatus @default(active)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(6)
+
+  property Property        @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  logs     AutomationLog[]
+
+  @@index([propertyId, status])
+  @@map("automation_rules")
+}
+
+model AutomationLog {
+  id           String              @id @default(uuid()) @db.Uuid
+  ruleId       String              @db.Uuid
+  status       AutomationLogStatus @default(pending)
+  inputData    Json?
+  outputData   Json?
+  errorMessage String?
+  executedAt   DateTime            @default(now()) @db.Timestamptz(6)
+
+  rule AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([ruleId, executedAt])
+  @@map("automation_logs")
+}
+
+model NotificationLog {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @db.Uuid
+  residentId     String?             @db.Uuid
+  channel        NotificationChannel
+  recipient      String
+  subject        String?
+  message        String
+  status         NotificationStatus  @default(queued)
+  providerRef    String?
+  errorMessage   String?
+  sentAt         DateTime?           @db.Timestamptz(6)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  resident     Resident?    @relation(fields: [residentId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status, createdAt])
+  @@map("notification_logs")
+}
+
+model ActivityLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  userId         String?  @db.Uuid
+  action         String
+  entityType     String
+  entityId       String?
+  description    String?
+  metadata       Json?
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId])
+  @@map("activity_logs")
+}
+
+model OutboxEvent {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String?      @db.Uuid
+  aggregateType  String
+  aggregateId    String
+  eventType      String
+  payload        Json
+  status         OutboxStatus @default(pending)
+  attempts       Int          @default(0)
+  availableAt    DateTime     @default(now()) @db.Timestamptz(6)
+  processedAt    DateTime?    @db.Timestamptz(6)
+  lastError      String?
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([status, availableAt])
+  @@index([aggregateType, aggregateId])
+  @@map("outbox_events")
+}
