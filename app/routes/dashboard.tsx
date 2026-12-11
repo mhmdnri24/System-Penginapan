@@ -1,6 +1,7 @@
 import type { Route } from "./+types/dashboard";
 import { Icon } from "../components/icon";
 import { PageHeader } from "../components/page-header";
+import { requirePermission } from "../lib/auth.server";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Dashboard · Admin Penginapan" }];
@@ -12,6 +13,20 @@ const stats = [
   { label: "Okupansi", value: "75%", progress: 75, icon: "M4 20V10M10 20V4M16 20v-8M22 20H2" },
   { label: "Pendapatan Hari Ini", value: "Rp 8.450.000", note: "+12% minggu ini", noteClass: "bg-mint text-brand", icon: "M5 6h14a3 3 0 013 3v7a3 3 0 01-3 3H5a3 3 0 01-3-3V9a3 3 0 013-3zM2 10h20" },
 ];
+
+export async function loader({ request }: Route.LoaderArgs) {
+  const auth = await requirePermission(
+    request,
+    "rooms.view"
+  );
+
+  // Ambil data kamar berdasarkan organization aktif.
+  // Gunakan auth.organization.id sebagai filter tenant.
+
+  return {
+    auth,
+  };
+}
 
 export default function Dashboard() {
   return (

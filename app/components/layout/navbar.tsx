@@ -3,6 +3,10 @@ import { Link, NavLink, useLocation } from "react-router";
 import { navItems } from "../../lib/nav";
 import { Icon } from "../icon";
 
+import { Form } from "react-router";
+import { LogOut } from "lucide-react";
+import { Button } from "../ui/button";
+
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? "nav-link nav-link-active" : "nav-link";
 
@@ -21,7 +25,10 @@ export function Navbar() {
   // Tutup dropdown profil saat klik di luar
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(e.target as Node)
+      ) {
         setProfileOpen(false);
       }
     };
@@ -77,7 +84,11 @@ export function Navbar() {
           aria-label="Notifikasi"
           className="relative w-10 h-10 rounded-full soft grid place-items-center text-brand shrink-0"
         >
-          <Icon className="w-5 h-5" strokeWidth={1.8} d="M6 17V11a6 6 0 1112 0v6l2 2H4zM10 21h4" />
+          <Icon
+            className="w-5 h-5"
+            strokeWidth={1.8}
+            d="M6 17V11a6 6 0 1112 0v6l2 2H4zM10 21h4"
+          />
           <span className="absolute top-1 right-1 w-3 h-3 rounded-full bg-peach border-2 border-surf" />
         </button>
 
@@ -96,21 +107,38 @@ export function Navbar() {
               <b className="text-sm block">Admin</b>
               <span className="text-[10px] text-stone-500">Resepsionis</span>
             </span>
-            <Icon className="w-3 h-3 text-stone-500" strokeWidth={2.5} d="M6 9l6 6 6-6" />
+            <Icon
+              className="w-3 h-3 text-stone-500"
+              strokeWidth={2.5}
+              d="M6 9l6 6 6-6"
+            />
           </button>
 
           {profileOpen && (
             <div className="absolute right-0 mt-3 w-48 raised rounded-2xl p-2 text-sm">
-              <button type="button" className="w-full text-left px-3 py-2 rounded-xl hover:bg-stone-200/50">
+              <button
+                type="button"
+                className="w-full text-left px-3 py-2 rounded-xl hover:bg-stone-200/50"
+              >
                 Profil Saya
               </button>
-              <button type="button" className="w-full text-left px-3 py-2 rounded-xl hover:bg-stone-200/50">
+              <button
+                type="button"
+                className="w-full text-left px-3 py-2 rounded-xl hover:bg-stone-200/50"
+              >
                 Ganti Password
               </button>
               <hr className="my-1 border-stone-200" />
-              <button type="button" className="w-full text-left px-3 py-2 rounded-xl text-red-600 hover:bg-red-50">
-                Keluar
-              </button>
+              <Form method="post" action="/logout">
+                <Button
+                  type="submit"
+                  variant="ghost"
+                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-stone-200/50"
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Logout
+                </Button>
+              </Form>
             </div>
           )}
         </div>
@@ -123,7 +151,10 @@ export function Navbar() {
           aria-expanded={mobileOpen}
           className="lg:hidden w-10 h-10 rounded-full soft grid place-items-center text-brand shrink-0"
         >
-          <Icon className="w-5 h-5" d={mobileOpen ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"} />
+          <Icon
+            className="w-5 h-5"
+            d={mobileOpen ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"}
+          />
         </button>
       </nav>
 
@@ -131,7 +162,12 @@ export function Navbar() {
       {mobileOpen && (
         <div className="lg:hidden max-w-350 mx-auto mt-3 raised rounded-3xl p-3 grid grid-cols-2 gap-2">
           {navItems.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={linkClass}
+            >
               <Icon d={item.icon} />
               {item.label}
             </NavLink>
