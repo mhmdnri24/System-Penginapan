@@ -1,108 +1,64 @@
 @import "tailwindcss";
 
+/* --accent diisi dari app/config/theme.ts (lihat root.tsx) */
 @theme {
-  --font-sans: "Inter", system-ui, sans-serif;
-
-  --color-brand: #1b6b4f;
-  --color-sage: #8fb8a0;
-  --color-mint: #cfe0c4;
-  --color-cream: #fbf1dc;
-  --color-peach: #f8cfb6;
-  --color-blush: #f6d3d3;
-  --color-bg: #f1ece2;
-  --color-surf: #f8f4ec;
+  --font-sans: "Urbanist", system-ui, sans-serif;
+  --color-brand: var(--accent);
+  --color-sage: color-mix(in srgb, var(--accent) 65%, white);
+  --color-mint: color-mix(in srgb, var(--accent) 18%, white);
+  --color-cream: #fff6e5;
+  --color-peach: #ffe4d5;
+  --color-blush: #fde4e4;
+  --color-bg: #f6f6f6;
+  --color-surf: #ffffff;
 }
 
 @layer base {
-  body {
-    min-height: 100vh;
-    color: #2d3a33;
-    background: linear-gradient(160deg, #f6f2ea, #eef0e6);
-  }
+  body { min-height: 100vh; color: #111; background: #f6f6f6; }
 }
 
-/* ===== Neumorphism utilities ===== */
-@utility raised {
-  background: #f8f4ec;
-  box-shadow: 6px 6px 14px #d9d2c4, -6px -6px 14px #fffdf8;
+/* Teks aksen sedikit lebih gelap agar terbaca di latar putih */
+@layer utilities {
+  .text-brand { color: color-mix(in srgb, var(--accent) 80%, black); }
 }
 
-@utility soft {
-  background: #f8f4ec;
-  box-shadow: 3px 3px 8px #d9d2c4, -3px -3px 8px #fffdf8;
-}
-
-@utility inset {
-  background: #f1ece2;
-  box-shadow: inset 3px 3px 7px #d9d2c4, inset -3px -3px 7px #fffdf8;
-}
-
-@utility pressed {
-  background: #ece6da;
-  box-shadow: inset 4px 4px 9px #d2cabb, inset -4px -4px 9px #fffdf8;
-}
+@utility raised { background: #fff; }
+@utility soft { background: #fff; border: 1px solid #ececec; }
+@utility inset { background: #f6f6f6; border: 1px solid #ececec; }
+@utility pressed { background: #ededed; }
+@utility neu-raised { box-shadow: 0 12px 32px rgb(0 0 0 / 0.08); }
+@utility neu-soft { box-shadow: 0 2px 8px rgb(0 0 0 / 0.05); }
+@utility neu-inset { box-shadow: inset 0 0 0 1px #e8e8e8; }
 
 @utility btn-primary {
-  background: linear-gradient(#217a5a, #1b6b4f);
+  background: var(--accent);
   color: #fff;
-  box-shadow: 4px 4px 10px #c9c2b4, -3px -3px 8px #fffdf8;
-
-  &:active {
-    box-shadow: inset 3px 3px 8px #12503a;
-  }
+  &:hover { filter: brightness(0.94); }
 }
 
-@utility sec-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+@utility sec-title { font-weight: 500; font-size: 1.25rem; }
+@utility sub { font-weight: 500; font-size: 0.9rem; color: #555; }
 
-  &::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: #d8d2c4;
-  }
-}
-
-@utility sub {
-  font-weight: 600;
-  font-size: 0.8rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-
-/* ===== Navbar link ===== */
 @utility nav-link {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
+  gap: 0.4rem;
+  padding: 0.6rem 0.8rem;
   border-radius: 9999px;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #4b5a52;
+  color: #404040;
   white-space: nowrap;
-  transition: 0.15s;
-
-  &:hover {
-    color: #1b6b4f;
-    box-shadow: inset 2px 2px 5px #d9d2c4, inset -2px -2px 5px #fffdf8;
-  }
+  &:hover { background: #f4f4f4; }
+}
+@utility nav-link-active {
+  background: var(--accent);
+  color: #fff;
+  &:hover { background: var(--accent); }
 }
 
-@utility nav-link-active {
-  background: linear-gradient(#217a5a, #1b6b4f);
-  color: #fff;
-  box-shadow: 3px 3px 8px #c9c2b4, -2px -2px 6px #fffdf8;
-
-  &:hover {
-    color: #fff;
-    box-shadow: 3px 3px 8px #c9c2b4, -2px -2px 6px #fffdf8;
-  }
+@utility hatch {
+  background: repeating-linear-gradient(45deg, transparent 0 7px, #dcdcdc 7px 9px);
 }
 
 @utility hide-scroll {
@@ -113,22 +69,9 @@
   }
 }
 
-/* ===== Shadow-only utilities (aman dipadukan dengan bg-* warna lain) ===== */
-@utility neu-raised {
-  box-shadow: 6px 6px 14px #d9d2c4, -6px -6px 14px #fffdf8;
-}
-
-@utility neu-soft {
-  box-shadow: 3px 3px 8px #d9d2c4, -3px -3px 8px #fffdf8;
-}
-
-@utility neu-inset {
-  box-shadow: inset 3px 3px 7px #d9d2c4, inset -3px -3px 7px #fffdf8;
-}
-
 /* ===== Skeleton shimmer ===== */
 @utility shimmer {
-  background: linear-gradient(90deg, #e4ded1 25%, #efeadf 50%, #e4ded1 75%);
+  background: linear-gradient(90deg, #ececec 25%, #f6f6f6 50%, #ececec 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite;
 }

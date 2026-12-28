@@ -1,17 +1,29 @@
+import { Link } from "react-router";
 import type { Route } from "./+types/dashboard";
 import { Icon } from "../components/icon";
-import { PageHeader } from "../components/page-header";
 import { requirePermission } from "../lib/auth.server";
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Dashboard · Admin Penginapan" }];
 }
 
+// Data contoh, ganti dengan hasil query di loader.
 const stats = [
-  { label: "Check-in Hari Ini", value: "12", note: "+3 dari kemarin", noteClass: "bg-mint text-brand", icon: "M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3" },
-  { label: "Check-out Hari Ini", value: "8", note: "3 belum selesai", noteClass: "bg-cream text-amber-700", icon: "M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" },
-  { label: "Okupansi", value: "75%", progress: 75, icon: "M4 20V10M10 20V4M16 20v-8M22 20H2" },
-  { label: "Pendapatan Hari Ini", value: "Rp 8.450.000", note: "+12% minggu ini", noteClass: "bg-mint text-brand", icon: "M5 6h14a3 3 0 013 3v7a3 3 0 01-3 3H5a3 3 0 01-3-3V9a3 3 0 013-3zM2 10h20" },
+  ["Total Reservasi", "24.890", "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"],
+  ["Reservasi Baru", "12.890", "M12 5v14M5 12h14"],
+  ["Check-in", "754", "M7 7l10 10M17 8v9H8"],
+  ["Check-out", "1.216", "M17 7L7 17M7 8v9h9"],
+];
+// [hari, % check-in, % check-out]
+const week: [string, number, number][] = [
+  ["Min", 56, 13], ["Sen", 54, 23], ["Sel", 40, 20], ["Rab", 37, 27],
+  ["Kam", 62, 23], ["Jum", 43, 28], ["Sab", 56, 22],
+];
+const report = [
+  ["Total Petugas", "569", "M3 18h18M5 18a7 7 0 0114 0M12 8v3M10 8h4"],
+  ["Total Penghuni", "2.342", "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"],
+  ["Total Kamar", "992", "M3 7h18v12H3zM3 12h18M8 4v5M16 4v5"],
+  ["Total Transaksi", "76rb", "M3 12a9 9 0 103-6.7L3 8M3 3v5h5M12 7v5l3 2"],
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -31,49 +43,67 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function Dashboard() {
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        description="Ringkasan operasional penginapan hari ini."
-        actions={
-          <>
-            <button className="px-6 py-2.5 rounded-xl font-semibold text-brand border-2 border-brand/70 bg-surf text-sm">
-              Export Laporan
-            </button>
-            <button className="btn-primary px-6 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2">
-              <Icon strokeWidth={3} d="M12 5v14M5 12h14" />
-              Reservasi Baru
-            </button>
-          </>
-        }
-      />
-
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((s) => (
-          <div key={s.label} className="raised rounded-3xl p-5">
-            <div className="flex justify-between items-start">
-              <p className="sub text-stone-600">{s.label}</p>
-              <span className="w-10 h-10 rounded-xl inset grid place-items-center text-brand shrink-0">
-                <Icon className="w-5 h-5" d={s.icon} />
+      <h1 className="sr-only">Dashboard</h1>
+      <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {stats.map(([label, value, d]) => (
+          <article key={label} className="raised rounded-4xl p-6">
+            <div className="flex items-center gap-4">
+              <span className="inset w-14 h-14 shrink-0 rounded-full grid place-items-center">
+                <Icon className="w-5 h-5" d={d} />
               </span>
+              <p className="text-5xl leading-none">{value}</p>
             </div>
-            <p className="text-2xl lg:text-3xl font-bold mt-2">{s.value}</p>
-            {s.progress !== undefined ? (
-              <div className="h-2.5 rounded-full inset mt-3">
-                <div className="h-full rounded-full bg-brand" style={{ width: `${s.progress}%` }} />
-              </div>
-            ) : (
-              <span className={`inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-semibold ${s.noteClass}`}>
-                {s.note}
-              </span>
-            )}
-          </div>
+            <p className="mt-7 text-xl text-neutral-600">{label}</p>
+          </article>
         ))}
       </section>
 
-      <section className="raised rounded-3xl p-6">
-        <h2 className="sec-title text-lg">Reservasi Terbaru</h2>
-        <p className="text-sm text-stone-500 mt-4">Konten dashboard menyusul di tahap berikutnya.</p>
-      </section>
+      <div className="grid lg:grid-cols-2 gap-3">
+        <section className="raised rounded-4xl p-6 flex flex-col">
+          <h2 className="sec-title">Statistik Reservasi Mingguan</h2>
+          <div className="flex gap-6 mt-3 text-neutral-600">
+            <span className="flex items-center gap-2"><i className="w-4 h-4 rounded-full bg-brand" />Check-in</span>
+            <span className="flex items-center gap-2"><i className="w-4 h-4 rounded-full bg-mint" />Check-out</span>
+          </div>
+          <div className="mt-auto pt-10 flex justify-between gap-3">
+            {week.map(([day, masuk, keluar]) => (
+              <div key={day} className="flex flex-col items-center w-full max-w-16">
+                <div className="w-full h-64 flex flex-col gap-0.5">
+                  <div className="hatch flex-1 rounded-t-2xl" />
+                  <div className="shrink-0 rounded-2xl bg-mint" style={{ height: `${keluar}%` }} />
+                  <div className="shrink-0 rounded-2xl bg-sage" style={{ height: `${masuk}%` }} />
+                </div>
+                <span className="mt-3 text-xs text-neutral-500">{day}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="raised rounded-4xl p-6">
+          <div className="flex items-start justify-between gap-4 mb-5">
+            <div>
+              <h2 className="sec-title">Buat laporan tahunan dengan mudah</h2>
+              <p className="text-neutral-500">Ringkasan operasional penginapan Anda.</p>
+            </div>
+            <Link to="/laporan" aria-label="Buka laporan" className="w-14 h-14 shrink-0 rounded-full bg-black text-white grid place-items-center">
+              <Icon className="w-5 h-5" d="M7 17L17 7M8 7h9v9" />
+            </Link>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-4">
+            {report.map(([label, value, d]) => (
+              <article key={label} className="rounded-3xl border border-neutral-200 p-6">
+                <div className="flex items-center gap-4">
+                  <span className="inset w-16 h-16 shrink-0 rounded-full grid place-items-center">
+                    <Icon className="w-6 h-6" d={d} />
+                  </span>
+                  <p className="text-4xl">{value}</p>
+                </div>
+                <p className="mt-6 text-xl text-neutral-600">{label}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      </div>
     </>
   );
 }

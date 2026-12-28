@@ -8,9 +8,8 @@ type Size = "sm" | "md" | "lg";
 const variants: Record<Variant, string> = {
   primary: "btn-primary",
   secondary: "text-brand border-2 border-brand/70 bg-surf hover:bg-mint/40",
-  ghost: "soft text-brand hover:text-emerald-800",
-  danger:
-    "bg-linear-to-b from-red-500 to-red-600 text-white shadow-[4px_4px_10px_#c9c2b4,-3px_-3px_8px_#fffdf8] active:shadow-[inset_3px_3px_8px_#991b1b]",
+  ghost: "soft text-brand hover:bg-mint/40",
+  danger: "bg-red-500 text-white hover:bg-red-600",
 };
 
 const sizes: Record<Size, string> = {
@@ -42,8 +41,8 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition",
-        "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-stone-200 disabled:bg-none disabled:text-stone-400 disabled:shadow-[inset_2px_2px_5px_#d2cabb,inset_-2px_-2px_5px_#fffdf8]",
+        "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition",
+        "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-stone-200 disabled:bg-none disabled:text-stone-400 ",
         variants[variant],
         sizes[size],
         className,

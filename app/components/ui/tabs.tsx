@@ -25,7 +25,7 @@ export function Tabs({ items, value, onChange, className }: Props) {
             className={cn(
               "flex items-center gap-2 rounded-full px-4 py-1.5 transition",
               active
-                ? "bg-brand font-medium text-white shadow-[2px_2px_6px_#c9c2b4]"
+                ? "bg-brand font-medium text-white shadow-sm"
                 : "text-stone-600 hover:text-brand",
             )}
           >

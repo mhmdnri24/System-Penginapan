@@ -1,10 +1,10 @@
 import { cn } from "../../lib/cn";
 
 const gradients = [
-  "from-amber-200 to-rose-300",
+  "from-mint to-sage",
   "from-sky-200 to-stone-300",
   "from-orange-200 to-amber-300",
-  "from-emerald-200 to-teal-300",
+  "from-mint to-sage",
 ];
 
 const sizes = {

@@ -23,12 +23,16 @@ export function Navbar({ auth }: Props) {
   const visibleItems = navItems.filter(
     (item) => !item.permission || auth.permissions.includes(item.permission),
   );
+  const mainItems = visibleItems.slice(0, 6);
+  const otherItems = visibleItems.slice(6);
+  const [othersOpen, setOthersOpen] = useState(false);
   const roleLabel =
     auth.roles.map((role) => role.name).join(", ") || "Tanpa role";
 
   useEffect(() => {
     setMobileOpen(false);
     setProfileOpen(false);
+    setOthersOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -44,23 +48,13 @@ export function Navbar({ auth }: Props) {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 px-3 md:px-6 pt-3">
-      <nav className="raised rounded-3xl max-w-350 mx-auto px-4 py-2.5 flex items-center gap-4">
-        <Link to="/" className="flex items-center gap-2 shrink-0">
-          <div className="flex">
-            <div className="w-6 h-6 rotate-45 rounded-md bg-sage" />
-            <div className="w-6 h-6 rotate-45 rounded-md bg-brand -ml-3 mt-1.5" />
-          </div>
-          <span className="font-bold text-brand text-lg leading-none ml-1">
-            Penginapan
-            <span className="block text-[10px] font-medium text-stone-500 tracking-wider">
-              ADMIN PANEL
-            </span>
-          </span>
+    <header className="sticky top-0 z-40 bg-bg px-3 md:px-6 py-3">
+      <nav className="max-w-360 mx-auto flex items-center gap-3">
+        <Link to="/" aria-label="Beranda" className="w-11 h-11 shrink-0 rounded-full bg-brand grid place-items-center text-white text-2xl font-semibold italic">
+          P
         </Link>
-        <span className="hidden lg:block w-px h-8 bg-stone-300" />
-        <ul className="hidden lg:flex items-center gap-1 flex-1 overflow-x-auto hide-scroll">
-          {visibleItems.map((item) => (
+        <ul className="hidden xl:flex items-center gap-0.5 rounded-full bg-white p-1">
+          {mainItems.map((item) => (
             <li key={item.to}>
               <NavLink to={item.to} end={item.end} className={linkClass}>
                 <Icon d={item.icon} />
@@ -68,16 +62,44 @@ export function Navbar({ auth }: Props) {
               </NavLink>
             </li>
           ))}
+          {otherItems.length > 0 && (
+            <li className="relative">
+              <button type="button" className="nav-link" aria-expanded={othersOpen} onClick={() => setOthersOpen((v) => !v)}>
+                Lainnya
+                <Icon className="w-3 h-3" d="M6 9l6 6 6-6" />
+              </button>
+              {othersOpen && (
+                <div className="absolute right-0 mt-3 w-60 raised neu-raised rounded-3xl p-2">
+                  {otherItems.map((item) => (
+                    <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
+                      <Icon d={item.icon} />
+                      {item.label}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </li>
+          )}
         </ul>
-        <div className="flex-1 lg:hidden" />
+        <div className="flex-1" />
+        <div className="hidden md:flex">
+          {[
+            ["Cari", "M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4"],
+            ["Notifikasi", "M18 9a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"],
+          ].map(([label, d]) => (
+            <button key={label} type="button" aria-label={label} className="soft w-12 h-12 rounded-full grid place-items-center">
+              <Icon className="w-5 h-5" d={d} />
+            </button>
+          ))}
+        </div>
         <div className="relative shrink-0" ref={profileRef}>
           <button
             type="button"
             onClick={() => setProfileOpen((value) => !value)}
             aria-expanded={profileOpen}
-            className="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full soft"
+            className="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-white"
           >
-            <span className="w-8 h-8 rounded-full grid place-items-center bg-linear-to-br from-amber-200 to-rose-300 ring-2 ring-sage">
+            <span className="w-8 h-8 rounded-full grid place-items-center bg-mint font-semibold">
               {auth.user.name.slice(0, 1).toUpperCase()}
             </span>
             <span className="hidden md:block text-left leading-tight">
@@ -93,7 +115,7 @@ export function Navbar({ auth }: Props) {
             />
           </button>
           {profileOpen && (
-            <div className="absolute right-0 mt-3 w-64 raised rounded-2xl p-3 text-sm">
+            <div className="absolute right-0 mt-3 w-64 raised neu-raised rounded-3xl p-3 text-sm">
               <div className="px-2 py-2 border-b border-stone-200 mb-2">
                 <p className="font-semibold text-stone-800">{auth.user.name}</p>
                 <p className="text-xs text-stone-500">{auth.user.email}</p>
@@ -120,7 +142,7 @@ export function Navbar({ auth }: Props) {
           onClick={() => setMobileOpen((value) => !value)}
           aria-label="Menu"
           aria-expanded={mobileOpen}
-          className="lg:hidden w-10 h-10 rounded-full soft grid place-items-center text-brand shrink-0"
+          className="xl:hidden w-10 h-10 rounded-full soft grid place-items-center text-brand shrink-0"
         >
           <Icon
             className="w-5 h-5"
@@ -129,7 +151,7 @@ export function Navbar({ auth }: Props) {
         </button>
       </nav>
       {mobileOpen && (
-        <div className="lg:hidden max-w-350 mx-auto mt-3 raised rounded-3xl p-3 grid grid-cols-2 gap-2">
+        <div className="xl:hidden max-w-360 mx-auto mt-3 raised neu-raised rounded-3xl p-3 grid grid-cols-2 gap-2">
           {visibleItems.map((item) => (
             <NavLink
               key={item.to}
