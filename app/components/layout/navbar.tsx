@@ -57,7 +57,7 @@ export function Navbar({ auth }: Props) {
           {mainItems.map((item) => (
             <li key={item.to}>
               <NavLink to={item.to} end={item.end} className={linkClass}>
-                <Icon d={item.icon} />
+                {item.icon && <Icon d={item.icon} />}
                 {item.label}
               </NavLink>
             </li>
@@ -72,7 +72,7 @@ export function Navbar({ auth }: Props) {
                 <div className="absolute right-0 mt-3 w-60 raised neu-raised rounded-3xl p-2">
                   {otherItems.map((item) => (
                     <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
-                      <Icon d={item.icon} />
+                      {item.icon && <Icon d={item.icon} />}
                       {item.label}
                     </NavLink>
                   ))}
@@ -159,7 +159,7 @@ export function Navbar({ auth }: Props) {
               end={item.end}
               className={linkClass}
             >
-              <Icon d={item.icon} />
+              {item.icon && <Icon d={item.icon} />}
               {item.label}
             </NavLink>
           ))}

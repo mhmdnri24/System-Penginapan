@@ -1,11 +1,12 @@
 
-export type NavItem = {
+export interface NavItem {
   to: string;
   label: string;
-  icon: string;
-  end?: boolean;
+  icon?: string;
   permission?: string;
-};
+  end?: boolean;
+  children?: NavItem[];
+}
 
 export const navItems: NavItem[] = [
   // Dashboard
@@ -49,6 +50,42 @@ export const navItems: NavItem[] = [
     label: "Tagihan",
     permission: "invoices.view",
     icon: "M7 3h10l4 4v14H3V3zM17 3v5h4M7 12h10M7 16h10",
+  },
+
+  {
+
+  to: "/properti",
+  label: "Manajemen Properti",
+  permission: "properties.view",
+  icon: "building-2",
+  children: [
+    {
+      to: "/properti",
+      label: "Daftar Properti",
+      permission: "properties.view",
+    },
+    {
+      to: "/properti/gedung",
+      label: "Gedung",
+      permission: "buildings.view",
+    },
+    {
+      to: "/properti/lantai",
+      label: "Lantai",
+      permission: "floors.view",
+    },
+    {
+      to: "/properti/tipe-kamar",
+      label: "Tipe Kamar",
+      permission: "room_types.view",
+    },
+    {
+      to: "/properti/kamar",
+      label: "Kamar",
+      permission: "rooms.view",
+    },
+  ],
+
   },
   {
     to: "/pembayaran",
