@@ -1,10 +1,9 @@
- 
+import { Outlet, useLoaderData } from "react-router";
+import type { Route } from "./+types/admin-layout";
 import { Breadcrumb } from "../components/layout/breadcrumb";
 import { Navbar } from "../components/layout/navbar";
 import { ToastProvider } from "../components/ui";
-
-import { Outlet, useLoaderData } from "react-router";
-import type { Route } from "./+types/admin-layout";
+import { PageLoader } from "../components/ui/page-loader";
 import { requireUser } from "../lib/auth.server";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -15,11 +14,13 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
-
 export default function AdminLayout() {
-   const { auth } = useLoaderData<typeof loader>();
+  const { auth } = useLoaderData<typeof loader>();
+
   return (
     <ToastProvider>
+      <PageLoader />
+
       <div className="min-h-screen flex flex-col">
         <Navbar auth={auth} />
 
@@ -35,5 +36,3 @@ export default function AdminLayout() {
     </ToastProvider>
   );
 }
-
- 
