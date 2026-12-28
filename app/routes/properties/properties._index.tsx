@@ -1,9 +1,5 @@
-import {
-  data,
-  useActionData,
-  useLoaderData,
-  useNavigation,
-} from "react-router";
+import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+ 
 import { PropertyList } from "./components/property-list";
 import { requirePermission } from "../../lib/auth.server";
 import {
@@ -27,8 +23,10 @@ export async function loader({ request }: RouteArgs) {
     status: url.searchParams.get("status") ?? "all",
     sortBy: url.searchParams.get("sortBy") ?? "createdAt",
     sortDir: url.searchParams.get("sortDir") ?? "desc",
-    page: url.searchParams.get("page") ?? "1",
-    pageSize: url.searchParams.get("pageSize") ?? "8",
+        page: String(Math.max(1, Math.trunc(Number(url.searchParams.get("page"))) || 1)),
+    pageSize: String(
+      [8, 16, 32].find((n) => n === Number(url.searchParams.get("pageSize"))) ?? 8,
+    ),
   };
 
   const result = await listProperties(
@@ -40,6 +38,12 @@ export async function loader({ request }: RouteArgs) {
     },
     filters,
   );
+
+  const lastPage = Math.max(1, result.totalPages);
+  if (result.page > lastPage) {
+    url.searchParams.set("page", String(lastPage));
+    throw redirect(`/properti${url.search}`);
+  }
 
   return {
     result,

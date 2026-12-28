@@ -1,7 +1,8 @@
 import { Form, Link } from "react-router";
 import { PageHeader } from "../../../components/page-header";
 import { Icon } from "../../../components/icon";
-import { Alert, Badge, Button, EmptyState, Input, Select } from "../../../components/ui";
+import { Alert, Badge, Button, EmptyState, Input } from "../../../components/ui";
+import { ServerPagination } from "../../../components/ui/server-pagination";
 import { icons } from "../../../lib/icons";
 import type { PropertyListResult } from "../types/property-types";
 
@@ -16,11 +17,32 @@ type Props = {
 };
 
 const pill = "soft inline-flex items-center rounded-full px-4 py-1.5 text-xs font-semibold text-stone-700 hover:bg-bg";
+const th = "px-4 py-3 text-left font-medium whitespace-nowrap";
+const td = "px-4 py-3 align-middle";
 
 export function PropertyList({ result, filters, canCreate, canUpdate, canDelete, busy, message }: Props) {
   const s = result.statistics;
-  const to = (patch: Record<string, string>) =>
-    `/properti?${new URLSearchParams({ ...filters, page: "1", ...patch })}`;
+  const href = (patch: Record<string, string | number>) => {
+    const params = new URLSearchParams({ ...filters, page: "1" });
+    for (const [key, value] of Object.entries(patch)) params.set(key, String(value));
+    return `/properti?${params}`;
+  };
+
+  const sortHeader = (key: string, label: string) => {
+    const active = filters.sortBy === key;
+    const next = active && filters.sortDir === "asc" ? "desc" : "asc";
+    return (
+      <th className={th} aria-sort={active ? (filters.sortDir === "asc" ? "ascending" : "descending") : undefined}>
+        <Link to={href({ sortBy: key, sortDir: next })} preventScrollReset
+          className={`inline-flex items-center gap-1 hover:text-brand ${active ? "text-brand" : ""}`}>
+          {label}
+          {active && (
+            <Icon className={`h-3 w-3 ${filters.sortDir === "asc" ? "rotate-180" : ""}`} d={icons.chevronDown} />
+          )}
+        </Link>
+      </th>
+    );
+  };
 
   const stats = [
     ["Total properti", s.totalProperties, "M4 21V5l8-2v18M12 8l8 2v11M2 21h20"],
@@ -57,11 +79,11 @@ export function PropertyList({ result, filters, canCreate, canUpdate, canDelete,
         ))}
       </div>
 
-      <section className="raised rounded-4xl p-4 md:p-6">
+      <section className="raised space-y-4 rounded-4xl p-4 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav aria-label="Filter status" className="inset flex rounded-full p-1">
             {[["all", "Semua"], ["active", "Aktif"], ["inactive", "Nonaktif"]].map(([value, label]) => (
-              <Link key={value} to={to({ status: value })}
+              <Link key={value} to={href({ status: value })}
                 className={filters.status === value ? "nav-link nav-link-active" : "nav-link"}>
                 {label}
               </Link>
@@ -69,74 +91,92 @@ export function PropertyList({ result, filters, canCreate, canUpdate, canDelete,
           </nav>
 
           <Form key={JSON.stringify(filters)} method="get" className="flex flex-wrap items-center gap-2">
-            <input type="hidden" name="status" value={filters.status} />
-            <input type="hidden" name="pageSize" value={filters.pageSize} />
+            {(["status", "sortBy", "sortDir", "pageSize"] as const).map((name) => (
+              <input key={name} type="hidden" name={name} value={filters[name]} />
+            ))}
             <Input name="search" aria-label="Cari properti" icon={icons.search}
-              defaultValue={filters.search} placeholder="Kode, nama, atau kota" className="w-full sm:w-64" />
-            <Select name="sortBy" aria-label="Urutkan" defaultValue={filters.sortBy} className="w-44">
-              <option value="createdAt">Tanggal dibuat</option>
-              <option value="code">Kode</option>
-              <option value="name">Nama</option>
-              <option value="city">Kota</option>
-              <option value="status">Status</option>
-            </Select>
-            <Select name="sortDir" aria-label="Arah urutan" defaultValue={filters.sortDir} className="w-32">
-              <option value="desc">Menurun</option>
-              <option value="asc">Menaik</option>
-            </Select>
-            <Button type="submit" className="h-11" disabled={busy}>Terapkan</Button>
+              defaultValue={filters.search} placeholder="Kode, nama, atau kota" className="w-full sm:w-72" />
+            <Button type="submit" className="h-11" disabled={busy}>Cari</Button>
             <Link to="/properti" className={pill}>Reset</Link>
           </Form>
         </div>
 
-        {result.items.length === 0 ? (
-          <EmptyState title="Properti tidak ditemukan" description="Ubah kata kunci atau filter status." />
-        ) : (
-          <ul className="mt-4 space-y-2">
-            {result.items.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-4 rounded-3xl border border-neutral-200 p-4">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-mint text-lg font-semibold text-brand">
-                  {p.name.slice(0, 1).toUpperCase()}
-                </span>
-                <div className="min-w-48 flex-1">
-                  <Link to={`/properties/${p.id}`} className="font-semibold hover:text-brand">{p.name}</Link>
-                  <p className="text-xs text-stone-500">
-                    {p.code}, {[p.city, p.province].filter(Boolean).join(", ") || "lokasi belum diisi"}
-                  </p>
-                </div>
-                <p className="text-xs text-stone-500">
-                  {p.buildingCount} gedung, {p.roomTypeCount} tipe kamar
-                </p>
-                <Badge tone={p.status === "active" ? "mint" : "neutral"} dot>
-                  {p.status === "active" ? "Aktif" : "Nonaktif"}
-                </Badge>
-                <div className="flex flex-wrap gap-2">
-                  <Link to={`/properties/${p.id}`} className={pill}>Detail</Link>
-                  {canUpdate && <Link to={`/properties/${p.id}/edit`} className={pill}>Edit</Link>}
-                  {canDelete && (
-                    <Form method="post">
-                      <input type="hidden" name="intent" value="toggle-status" />
-                      <input type="hidden" name="propertyId" value={p.id} />
-                      <input type="hidden" name="nextStatus" value={p.status === "active" ? "inactive" : "active"} />
-                      <button type="submit" disabled={busy}
-                        className={`${pill} ${p.status === "active" ? "text-red-600!" : ""}`}>
-                        {p.status === "active" ? "Nonaktifkan" : "Aktifkan"}
-                      </button>
-                    </Form>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-stone-500">
-          <p>{result.total} properti, halaman {result.page} dari {Math.max(1, result.totalPages)}</p>
-          <div className="flex gap-2">
-            {result.page > 1 && <Link className={pill} to={to({ page: String(result.page - 1) })}>Sebelumnya</Link>}
-            {result.page < result.totalPages && <Link className={pill} to={to({ page: String(result.page + 1) })}>Berikutnya</Link>}
-          </div>
+        <div aria-busy={busy}
+          className={`overflow-x-auto rounded-3xl border border-neutral-200 transition-opacity ${busy ? "opacity-50" : ""}`}>
+          <table className="w-full min-w-200 text-sm">
+            <thead className="bg-bg text-xs text-stone-500">
+              <tr>
+                {sortHeader("name", "Properti")}
+                {sortHeader("code", "Kode")}
+                {sortHeader("city", "Lokasi")}
+                <th className={th}>Gedung</th>
+                {sortHeader("status", "Status")}
+                {sortHeader("createdAt", "Dibuat")}
+                <th className={`${th} text-right`}>Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {result.items.map((p) => (
+                <tr key={p.id} className="hover:bg-bg/60">
+                  <td className={td}>
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-mint font-semibold text-brand">
+                        {p.name.slice(0, 1).toUpperCase()}
+                      </span>
+                      <div>
+                        <Link to={`/properties/${p.id}`} className="font-semibold hover:text-brand">{p.name}</Link>
+                        {p.address && <p className="max-w-60 truncate text-xs text-stone-500">{p.address}</p>}
+                      </div>
+                    </div>
+                  </td>
+                  <td className={`${td} whitespace-nowrap text-stone-600`}>{p.code}</td>
+                  <td className={td}>
+                    <p>{p.city || "-"}</p>
+                    <p className="text-xs text-stone-500">{p.province}</p>
+                  </td>
+                  <td className={td}>{p.buildingCount}</td>
+                  <td className={td}>
+                    <Badge tone={p.status === "active" ? "mint" : "neutral"} dot>
+                      {p.status === "active" ? "Aktif" : "Nonaktif"}
+                    </Badge>
+                  </td>
+                  <td className={`${td} whitespace-nowrap text-xs text-stone-500`}>
+                    {new Date(p.createdAt).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" })}
+                  </td>
+                  <td className={td}>
+                    <div className="flex justify-end gap-2">
+                      <Link to={`/properties/${p.id}`} className={pill}>Detail</Link>
+                      {canUpdate && <Link to={`/properties/${p.id}/edit`} className={pill}>Edit</Link>}
+                      {canDelete && (
+                        <Form method="post">
+                          <input type="hidden" name="intent" value="toggle-status" />
+                          <input type="hidden" name="propertyId" value={p.id} />
+                          <input type="hidden" name="nextStatus" value={p.status === "active" ? "inactive" : "active"} />
+                          <button type="submit" disabled={busy}
+                            className={`${pill} ${p.status === "active" ? "text-red-600!" : ""}`}>
+                            {p.status === "active" ? "Nonaktifkan" : "Aktifkan"}
+                          </button>
+                        </Form>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {result.items.length === 0 && (
+            <EmptyState title="Properti tidak ditemukan" description="Ubah kata kunci atau filter status." />
+          )}
         </div>
+
+        <ServerPagination
+          page={result.page}
+          pageSize={result.pageSize}
+          total={result.total}
+          totalPages={result.totalPages}
+          itemLabel="properti"
+          hrefFor={href}
+        />
       </section>
     </div>
   );
