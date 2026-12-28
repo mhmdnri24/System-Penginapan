@@ -45,11 +45,13 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let detail = "Terjadi kesalahan yang tidak terduga.";
 
   if (isRouteErrorResponse(error)) {
-    title = error.status === 404 ? "404" : `Error ${error.status}`;
+    title = error.status === 404 ? "404" : error.status === 403 ? "Akses ditolak" : `Error ${error.status}`;
     detail =
       error.status === 404
         ? "Halaman yang kamu cari tidak ditemukan."
-        : error.statusText || detail;
+        : error.status === 403
+          ? "Akun kamu belum memiliki permission untuk membuka halaman ini."
+          : error.statusText || detail;
   } else if (import.meta.env.DEV && error instanceof Error) {
     detail = error.message;
   }

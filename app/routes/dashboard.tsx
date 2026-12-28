@@ -17,7 +17,7 @@ const stats = [
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requirePermission(
     request,
-    "rooms.view"
+    "dashboard.view"
   );
 
   // Ambil data kamar berdasarkan organization aktif.

@@ -5,40 +5,12 @@ import { Prisma } from "../generated/prisma/client";
 import { loginSchema, registerSchema } from "./auth-schema";
 import { commitSession, destroySession, getSession } from "./session.server";
 import { hashPassword, verifyPassword } from "./password.server";
+import { PERMISSION_DEFINITIONS } from "./permissions.server";
 
-const DEFAULT_PERMISSIONS = [
-  ["dashboard.view", "dashboard", "Lihat Dashboard"],
-  ["properties.view", "properties", "Lihat Properti"],
-  ["properties.create", "properties", "Tambah Properti"],
-  ["properties.update", "properties", "Ubah Properti"],
-  ["properties.delete", "properties", "Hapus Properti"],
-  ["rooms.view", "rooms", "Lihat Kamar"],
-  ["rooms.create", "rooms", "Tambah Kamar"],
-  ["rooms.update", "rooms", "Ubah Kamar"],
-  ["rooms.delete", "rooms", "Hapus Kamar"],
-  ["residents.view", "residents", "Lihat Penghuni"],
-  ["residents.create", "residents", "Tambah Penghuni"],
-  ["residents.update", "residents", "Ubah Penghuni"],
-  ["residents.delete", "residents", "Hapus Penghuni"],
-  ["rentals.view", "rentals", "Lihat Sewa"],
-  ["rentals.create", "rentals", "Tambah Sewa"],
-  ["rentals.update", "rentals", "Ubah Sewa"],
-  ["rentals.terminate", "rentals", "Akhiri Sewa"],
-  ["invoices.view", "invoices", "Lihat Tagihan"],
-  ["invoices.create", "invoices", "Buat Tagihan"],
-  ["payments.view", "payments", "Lihat Pembayaran"],
-  ["payments.verify", "payments", "Verifikasi Pembayaran"],
-  ["smart_lock.view", "smart_lock", "Lihat Smart Lock"],
-  ["smart_lock.manage", "smart_lock", "Kelola Smart Lock"],
-  ["users.view", "users", "Lihat Pengguna"],
-  ["users.manage", "users", "Kelola Pengguna"],
-  ["roles.view", "roles", "Lihat Role"],
-  ["roles.manage", "roles", "Kelola Role & Permission"],
-  ["settings.manage", "settings", "Kelola Pengaturan"],
-] as const;
+
 
 function safeReturnTo(value: FormDataEntryValue | null) {
-  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return "/dashboard";
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return "/";
   return value;
 }
 
@@ -121,7 +93,7 @@ export async function registerAction(request: Request) {
       });
 
       const permissionIds: string[] = [];
-      for (const [code, module, permissionName] of DEFAULT_PERMISSIONS) {
+      for (const [code, module, permissionName] of PERMISSION_DEFINITIONS) {
         const permission = await tx.permission.upsert({
           where: { code },
           update: { module, name: permissionName },

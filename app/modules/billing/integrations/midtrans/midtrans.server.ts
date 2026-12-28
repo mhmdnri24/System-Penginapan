@@ -1,0 +1,501 @@
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { Buffer } from "node:buffer";
+import { prisma } from "../../../../lib/db.server";
+
+const PROVIDER = "midtrans";
+
+type MidtransConfig = {
+  serverKey: string;
+  signatureSecretKey: string;
+  previousSignatureSecretKey?: string;
+  environment: "sandbox" | "production";
+  merchantId?: string;
+};
+
+function getConfig(): MidtransConfig {
+  const serverKey = process.env.MIDTRANS_SERVER_KEY;
+  const signatureSecretKey = process.env.MIDTRANS_SIGNATURE_SECRET_KEY;
+  if (!serverKey) throw new Error("MIDTRANS_SERVER_KEY belum dikonfigurasi.");
+  if (!signatureSecretKey) throw new Error("MIDTRANS_SIGNATURE_SECRET_KEY belum dikonfigurasi.");
+  const environment = process.env.MIDTRANS_ENVIRONMENT === "production" ? "production" : "sandbox";
+  return {
+    serverKey,
+    signatureSecretKey,
+    previousSignatureSecretKey: process.env.MIDTRANS_PREVIOUS_SIGNATURE_SECRET_KEY,
+    environment,
+    merchantId: process.env.MIDTRANS_MERCHANT_ID,
+  };
+}
+
+function snapApiBase(environment: MidtransConfig["environment"]) {
+  return environment === "production"
+    ? "https://app.midtrans.com"
+    : "https://app.sandbox.midtrans.com";
+}
+
+function statusApiBase(environment: MidtransConfig["environment"]) {
+  return environment === "production"
+    ? "https://api.midtrans.com"
+    : "https://api.sandbox.midtrans.com";
+}
+
+function authorization(serverKey: string) {
+  return `Basic ${Buffer.from(`${serverKey}:`, "utf8").toString("base64")}`;
+}
+
+function toMinorAmount(value: number | string) {
+  const text = String(value).trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) throw new Error("Nominal transaksi tidak valid.");
+  const [whole, fraction = ""] = text.split(".");
+  return BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+}
+
+function paymentOrderId() {
+  const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+  return `PAY-${date}-${randomUUID().slice(0, 12).toUpperCase()}`;
+}
+
+export async function createMidtransSnapPayment(input: {
+  invoiceId: string;
+  organizationId: string;
+  idempotencyKey: string;
+  requestedAmount?: number;
+}) {
+  const config = getConfig();
+  const { invoiceId, organizationId, idempotencyKey, requestedAmount } = input;
+  if (!idempotencyKey || idempotencyKey.length > 120) {
+    throw new Error("Idempotency-Key wajib diisi dan maksimal 120 karakter.");
+  }
+
+  const existing = await prisma.payment.findUnique({
+    where: { idempotencyKey },
+    include: { gatewayTransactions: { where: { provider: PROVIDER }, take: 1 } },
+  });
+  if (existing) {
+    const attempt = existing.gatewayTransactions[0];
+    if (!attempt || attempt.invoiceId !== invoiceId) {
+      throw new Error("Idempotency-Key sudah digunakan untuk permintaan lain.");
+    }
+    if (attempt.snapToken && attempt.paymentUrl) {
+      return {
+        paymentId: existing.id,
+        orderId: attempt.externalReference,
+        snapToken: attempt.snapToken,
+        redirectUrl: attempt.paymentUrl,
+        clientKey: process.env.MIDTRANS_CLIENT_KEY ?? null,
+        environment: config.environment,
+        reused: true,
+      };
+    }
+    throw new Error("Permintaan pembayaran dengan Idempotency-Key ini sedang diproses atau telah gagal. Gunakan key baru untuk percobaan baru.");
+  }
+
+  const invoice = await prisma.invoice.findFirst({
+    where: { id: invoiceId, rental: { organizationId } },
+    include: {
+      rental: {
+        include: {
+          residents: {
+            where: { isPrimary: true, status: "active" },
+            include: { resident: true },
+          },
+        },
+      },
+    },
+  });
+  if (!invoice) throw new Error("Invoice tidak ditemukan pada organisasi aktif.");
+  if (["draft", "cancelled"].includes(invoice.status)) throw new Error("Invoice belum dapat dibayar.");
+  if (invoice.status === "paid") throw new Error("Invoice sudah lunas.");
+
+  const outstanding = Math.max(0, Number(invoice.totalAmount.toString()) - Number(invoice.paidAmount.toString()));
+  const amount = requestedAmount ?? outstanding;
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > outstanding) {
+    throw new Error("Nominal pembayaran harus berupa rupiah bulat dan tidak melebihi saldo invoice.");
+  }
+  const resident = invoice.rental.residents[0]?.resident;
+  if (!resident) throw new Error("Penghuni utama belum terhubung ke kontrak sewa.");
+
+  const orderId = paymentOrderId();
+  let payment: Awaited<ReturnType<typeof prisma.payment.create>>;
+  let gatewayTransaction: Awaited<ReturnType<typeof prisma.paymentGatewayTransaction.create>>;
+  try {
+    ({ payment, gatewayTransaction } = await prisma.$transaction(async (tx) => {
+      const createdPayment = await tx.payment.create({
+        data: {
+          organizationId: invoice.rental.organizationId,
+          residentId: resident.id,
+          paymentNumber: orderId,
+          idempotencyKey,
+          amount,
+          method: "midtrans",
+          status: "pending",
+          notes: `Pembayaran online untuk ${invoice.invoiceNumber}`,
+        },
+      });
+      const createdGateway = await tx.paymentGatewayTransaction.create({
+        data: {
+          paymentId: createdPayment.id,
+          invoiceId: invoice.id,
+          provider: PROVIDER,
+          externalReference: orderId,
+          grossAmount: amount,
+          status: "creating",
+        },
+      });
+      return { payment: createdPayment, gatewayTransaction: createdGateway };
+    }));
+  } catch (error) {
+    if ((error as { code?: string })?.code === "P2002") {
+      const raced = await prisma.payment.findUnique({
+        where: { idempotencyKey },
+        include: { gatewayTransactions: { where: { provider: PROVIDER }, take: 1 } },
+      });
+      const racedAttempt = raced?.gatewayTransactions[0];
+      if (raced && racedAttempt?.invoiceId === invoiceId && racedAttempt.snapToken && racedAttempt.paymentUrl) {
+        return {
+          paymentId: raced.id,
+          orderId: racedAttempt.externalReference,
+          snapToken: racedAttempt.snapToken,
+          redirectUrl: racedAttempt.paymentUrl,
+          clientKey: process.env.MIDTRANS_CLIENT_KEY ?? null,
+          environment: config.environment,
+          reused: true,
+        };
+      }
+    }
+    throw error;
+  }
+
+  const payload = {
+    transaction_details: { order_id: orderId, gross_amount: amount },
+    customer_details: {
+      first_name: resident.fullName,
+      email: resident.email ?? undefined,
+      phone: resident.phone ?? undefined,
+    },
+    item_details: [{
+      id: invoice.invoiceNumber.slice(0, 50),
+      price: amount,
+      quantity: 1,
+      name: `Pembayaran ${invoice.invoiceNumber}`.slice(0, 50),
+    }],
+    custom_field1: invoice.id,
+  };
+
+  let definiteProviderRejection = false;
+  try {
+    const response = await fetch(`${snapApiBase(config.environment)}/snap/v1/transactions`, {
+      method: "POST",
+      headers: {
+        Authorization: authorization(config.serverKey),
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok && response.status >= 400 && response.status < 500 && response.status !== 429) {
+      definiteProviderRejection = true;
+    }
+    const result = await response.json() as {
+      token?: string;
+      redirect_url?: string;
+      error_messages?: string[];
+      [key: string]: unknown;
+    };
+    if (!response.ok || !result.token || !result.redirect_url) {
+      throw new Error(result.error_messages?.join(", ") || `Midtrans Snap gagal (${response.status}).`);
+    }
+    await prisma.paymentGatewayTransaction.update({
+      where: { id: gatewayTransaction.id },
+      data: {
+        snapToken: result.token,
+        paymentUrl: result.redirect_url,
+        status: "pending",
+        rawResponse: result as object,
+      },
+    });
+    return {
+      paymentId: payment.id,
+      orderId,
+      snapToken: result.token,
+      redirectUrl: result.redirect_url,
+      clientKey: process.env.MIDTRANS_CLIENT_KEY ?? null,
+      environment: config.environment,
+      reused: false,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Midtrans request gagal.";
+    if (definiteProviderRejection) {
+      await prisma.$transaction([
+        prisma.paymentGatewayTransaction.update({ where: { id: gatewayTransaction.id }, data: { status: "failed" } }),
+        prisma.payment.update({ where: { id: payment.id }, data: { status: "failed", notes: message.slice(0, 500) } }),
+      ]);
+    } else {
+      // Network errors / 5xx can happen after Midtrans has created the order.
+      // Keep the payment pending and reconcile by order_id before allowing a new attempt.
+      await prisma.paymentGatewayTransaction.update({
+        where: { id: gatewayTransaction.id },
+        data: { status: "unknown", rawResponse: { uncertainty: message.slice(0, 500) } },
+      });
+    }
+    throw error;
+  }
+}
+
+export type MidtransNotification = {
+  order_id: string;
+  status_code: string;
+  gross_amount: string;
+  signature_key: string;
+  transaction_status: string;
+  transaction_id?: string;
+  payment_type?: string;
+  fraud_status?: string;
+  merchant_id?: string;
+  settlement_time?: string;
+  transaction_time?: string;
+};
+
+function statusRank(status: string) {
+  const ranks: Record<string, number> = {
+    pending: 0,
+    authorize: 1,
+    capture: 2,
+    settlement: 3,
+    deny: 3,
+    cancel: 3,
+    expire: 3,
+    refund: 4,
+    partial_refund: 4,
+  };
+  return ranks[status] ?? -1;
+}
+
+function eventFingerprint(payload: MidtransNotification) {
+  return createHash("sha256")
+    .update([
+      payload.order_id,
+      payload.transaction_id ?? "",
+      payload.transaction_status,
+      payload.status_code,
+      payload.gross_amount,
+      payload.fraud_status ?? "",
+    ].join("|"))
+    .digest("hex");
+}
+
+function signatureMatches(payload: MidtransNotification, secret: string) {
+  const expected = createHash("sha512")
+    .update(`${payload.order_id}${payload.status_code}${payload.gross_amount}${secret}`)
+    .digest("hex");
+  const actual = payload.signature_key ?? "";
+  if (!/^[a-f0-9]{128}$/i.test(actual) || actual.length !== expected.length) return false;
+  return timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+}
+
+function verifySignature(payload: MidtransNotification, config: MidtransConfig) {
+  return signatureMatches(payload, config.signatureSecretKey) ||
+    Boolean(config.previousSignatureSecretKey && signatureMatches(payload, config.previousSignatureSecretKey));
+}
+
+export async function processMidtransNotification(payload: MidtransNotification) {
+  const config = getConfig();
+  if (!payload?.order_id || !payload?.status_code || !payload?.gross_amount || !payload?.signature_key) {
+    throw new Response("Payload notifikasi Midtrans tidak lengkap.", { status: 400 });
+  }
+  if (config.merchantId && payload.merchant_id && payload.merchant_id !== config.merchantId) {
+    throw new Response("Merchant ID tidak sesuai.", { status: 401 });
+  }
+
+  const fingerprint = eventFingerprint(payload);
+  let webhook;
+  try {
+    webhook = await prisma.paymentWebhook.create({
+      data: {
+        provider: PROVIDER,
+        eventId: fingerprint,
+        eventType: payload.transaction_status,
+        payload: payload as object,
+        status: "received",
+      },
+    });
+  } catch (error) {
+    if ((error as { code?: string })?.code !== "P2002") throw error;
+    webhook = await prisma.paymentWebhook.findUnique({
+      where: { provider_eventId: { provider: PROVIDER, eventId: fingerprint } },
+    });
+    if (!webhook || webhook.status === "processed") return { duplicate: true };
+    await prisma.paymentWebhook.update({
+      where: { id: webhook.id },
+      data: { status: "received", errorMessage: null },
+    });
+  }
+
+  const signatureValid = verifySignature(payload, config);
+  await prisma.paymentWebhook.update({
+    where: { id: webhook.id },
+    data: { signatureValid, status: signatureValid ? "processing" : "ignored" },
+  });
+  if (!signatureValid) throw new Response("Signature notifikasi Midtrans tidak valid.", { status: 401 });
+
+  const gateway = await prisma.paymentGatewayTransaction.findFirst({
+    where: { provider: PROVIDER, externalReference: payload.order_id },
+    include: { payment: true, invoice: true },
+  });
+  if (!gateway) {
+    await prisma.paymentWebhook.update({
+      where: { id: webhook.id },
+      data: { status: "failed", errorMessage: "Order ID tidak dikenal." },
+    });
+    throw new Response("Order ID tidak ditemukan.", { status: 404 });
+  }
+  if (gateway.grossAmount && toMinorAmount(gateway.grossAmount.toString()) !== toMinorAmount(payload.gross_amount)) {
+    await prisma.paymentWebhook.update({
+      where: { id: webhook.id },
+      data: { status: "ignored", errorMessage: "Nominal notifikasi tidak cocok dengan transaksi." },
+    });
+    throw new Response("Nominal notifikasi tidak sesuai.", { status: 400 });
+  }
+
+  const status = payload.transaction_status;
+  const successful = payload.status_code === "200" && payload.fraud_status === "accept" &&
+    (status === "settlement" || status === "capture");
+  const pending = status === "pending" || (status === "capture" && payload.fraud_status === "challenge");
+  const failed = status === "deny" || status === "cancel" || (status === "capture" && payload.fraud_status === "deny");
+  const expired = status === "expire";
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const currentPayment = await tx.payment.findUnique({ where: { id: gateway.paymentId } });
+      const currentGateway = await tx.paymentGatewayTransaction.findUnique({ where: { id: gateway.id } });
+      if (!currentPayment || !currentGateway) throw new Error("Data transaksi pembayaran tidak ditemukan.");
+      const preserveLaterStatus = statusRank(currentGateway.status) > statusRank(status);
+      await tx.paymentGatewayTransaction.update({
+        where: { id: gateway.id },
+        data: {
+          externalTransactionId: payload.transaction_id,
+          status: preserveLaterStatus ? currentGateway.status : status,
+          fraudStatus: payload.fraud_status,
+          signatureVerifiedAt: new Date(),
+          paidAt: successful ? new Date() : undefined,
+        },
+      });
+
+    if (successful && currentPayment.status !== "success") {
+      await tx.payment.update({
+        where: { id: gateway.paymentId },
+        data: { status: "success", paidAt: new Date() },
+      });
+
+      if (gateway.invoiceId) {
+        const invoice = await tx.invoice.findUnique({ where: { id: gateway.invoiceId } });
+        if (!invoice) throw new Error("Invoice transaksi tidak ditemukan.");
+        const allocationAggregate = await tx.paymentAllocation.aggregate({
+          where: { invoiceId: invoice.id },
+          _sum: { amount: true },
+        });
+        const alreadyAllocated = Number(allocationAggregate._sum.amount?.toString() ?? "0");
+        const outstanding = Math.max(0, Number(invoice.totalAmount.toString()) - alreadyAllocated);
+        const paymentAmount = Number(gateway.payment.amount.toString());
+        const allocateAmount = Math.min(outstanding, paymentAmount);
+        const unallocatedAmount = Math.max(0, paymentAmount - allocateAmount);
+        if (allocateAmount > 0) {
+          await tx.paymentAllocation.create({
+            data: { paymentId: gateway.paymentId, invoiceId: invoice.id, amount: allocateAmount },
+          });
+        }
+        await tx.payment.update({
+          where: { id: gateway.paymentId },
+          data: { unallocatedAmount },
+        });
+        const updatedAggregate = await tx.paymentAllocation.aggregate({
+          where: { invoiceId: invoice.id },
+          _sum: { amount: true },
+        });
+        const paidAmount = Number(updatedAggregate._sum.amount?.toString() ?? "0");
+        await tx.invoice.update({
+          where: { id: invoice.id },
+          data: {
+            paidAmount,
+            status: paidAmount >= Number(invoice.totalAmount.toString()) ? "paid" : paidAmount > 0 ? "partial" : "unpaid",
+          },
+        });
+      }
+    } else if (pending && currentPayment.status === "pending") {
+      // No ledger posting for pending/challenge transactions.
+    } else if (failed || expired) {
+      if (currentPayment.status !== "success") {
+        await tx.payment.update({
+          where: { id: gateway.paymentId },
+          data: { status: expired ? "expired" : "failed" },
+        });
+      }
+    }
+
+      const requiresRefundReview = status === "refund" || status === "partial_refund";
+      await tx.paymentWebhook.update({
+        where: { id: webhook.id },
+        data: {
+          status: requiresRefundReview ? "ignored" : "processed",
+          processedAt: new Date(),
+          errorMessage: requiresRefundReview ? "Refund notification requires a separately approved refund ledger workflow." : null,
+        },
+      });
+    });
+  } catch (error) {
+    await prisma.paymentWebhook.update({
+      where: { id: webhook.id },
+      data: { status: "failed", errorMessage: error instanceof Error ? error.message.slice(0, 1000) : "Processing error" },
+    }).catch(() => undefined);
+    throw error;
+  }
+
+  return { duplicate: false, orderId: payload.order_id, transactionStatus: status, successful };
+}
+
+export async function getMidtransTransactionStatus(orderId: string) {
+  const config = getConfig();
+  const response = await fetch(`${statusApiBase(config.environment)}/v2/${encodeURIComponent(orderId)}/status`, {
+    headers: { Authorization: authorization(config.serverKey), Accept: "application/json" },
+  });
+  const body = await response.json();
+  if (!response.ok) throw new Error(`Midtrans status check gagal (${response.status}).`);
+  return body;
+}
+
+/**
+ * Recheck pending transactions in case a webhook was delayed or lost.
+ * The Get Status response includes the signed transaction fields, so it goes
+ * through the same signature/idempotency path as an HTTP notification.
+ */
+export async function reconcilePendingMidtransTransactions(options?: {
+  olderThanMinutes?: number;
+  limit?: number;
+}) {
+  const olderThanMinutes = options?.olderThanMinutes ?? 5;
+  const limit = options?.limit ?? 50;
+  const cutoff = new Date(Date.now() - olderThanMinutes * 60_000);
+  const pending = await prisma.paymentGatewayTransaction.findMany({
+    where: { provider: PROVIDER, status: { in: ["pending", "unknown", "creating"] }, createdAt: { lt: cutoff } },
+    orderBy: { createdAt: "asc" },
+    take: limit,
+    select: { id: true, externalReference: true },
+  });
+
+  const results: Array<{ orderId: string; result: "processed" | "skipped" | "failed"; message?: string }> = [];
+  for (const transaction of pending) {
+    if (!transaction.externalReference) continue;
+    try {
+      const status = await getMidtransTransactionStatus(transaction.externalReference) as MidtransNotification;
+      await processMidtransNotification(status);
+      results.push({ orderId: transaction.externalReference, result: "processed" });
+    } catch (error) {
+      results.push({
+        orderId: transaction.externalReference,
+        result: "failed",
+        message: error instanceof Error ? error.message : "Reconciliation failed",
+      });
+    }
+  }
+  return results;
+}

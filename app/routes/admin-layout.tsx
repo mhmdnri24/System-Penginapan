@@ -21,7 +21,7 @@ export default function AdminLayout() {
   return (
     <ToastProvider>
       <div className="min-h-screen flex flex-col">
-        <Navbar />
+        <Navbar auth={auth} />
 
         <main className="flex-1 w-full max-w-350 mx-auto px-3 md:px-6 py-6 space-y-6">
           <Breadcrumb />

@@ -6,13 +6,17 @@ export default [
     route("reservasi", "routes/placeholder.tsx", { id: "reservasi" }),
     route("kamar", "routes/placeholder.tsx", { id: "kamar" }),
     route("tamu", "routes/placeholder.tsx", { id: "tamu" }),
-    route("pembayaran", "routes/placeholder.tsx", { id: "pembayaran" }),
+    route("pembayaran", "routes/pembayaran.tsx"),
     route("laporan", "routes/placeholder.tsx", { id: "laporan" }),
     route("pengaturan", "routes/placeholder.tsx", { id: "pengaturan" }),
+    route("pengaturan/pengguna", "routes/users.tsx"),
+    route("pengaturan/role", "routes/roles.tsx"),
     route("komponen", "routes/komponen.tsx"),
   ]),
 
     route("login", "routes/auth/login.tsx"),
     route("register", "routes/auth/register.tsx"),
     route("logout", "routes/auth/logout.tsx"),
+    route("api/webhooks/midtrans", "routes/api.webhooks.midtrans.ts"),
+    route("api/invoices/:invoiceId/pay", "routes/api.invoices.$invoiceId.pay.ts"),
 ] satisfies RouteConfig;

@@ -37,7 +37,7 @@ export async function getAuthContext(request: Request): Promise<AuthContext | nu
       user: { select: { id: true, name: true, email: true, phone: true } },
       organization: { select: { id: true, name: true } },
       roles: {
-        where: { role: { isActive: true } },
+        where: { role: { isActive: true, organizationId } },
         include: {
           role: {
             include: {
@@ -59,6 +59,12 @@ export async function getAuthContext(request: Request): Promise<AuthContext | nu
   const permissionSet = new Set(
     member.roles.flatMap(({ role }) => role.permissions.map(({ permission }) => permission.code)),
   );
+
+  // Owner adalah role sistem dengan akses penuh, termasuk permission katalog baru.
+  if (roleList.some((role) => role.code === "OWNER")) {
+    const allPermissions = await prisma.permission.findMany({ select: { code: true } });
+    allPermissions.forEach(({ code }) => permissionSet.add(code));
+  }
 
   return {
     user: member.user,

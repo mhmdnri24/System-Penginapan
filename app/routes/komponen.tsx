@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Route } from "./+types/komponen";
+import { requirePermission } from "../lib/auth.server";
 import { Icon } from "../components/icon";
 import { PageHeader } from "../components/page-header";
 import {
@@ -56,6 +57,11 @@ const rows: Reservasi[] = Array.from({ length: 23 }, (_, i) => ({
   tanggal: `${11 + (i % 10)} – ${13 + (i % 10)} Des 2026`,
   status: statuses[i % 4],
 }));
+
+export async function loader({ request }: Route.LoaderArgs) {
+  await requirePermission(request, "dashboard.view");
+  return null;
+}
 
 export default function Komponen() {
   const toast = useToast();
