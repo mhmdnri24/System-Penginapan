@@ -1,28 +1,31 @@
-import type { ComponentProps, ReactNode } from "react";
+import { createContext, useContext, useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { icons } from "../../lib/icons";
 import { Icon } from "../icon";
 
 type Status = "default" | "error" | "success";
 
+const FieldId = createContext<string | undefined>(undefined);
+
 const box: Record<Status, string> = {
   default:
-    "bg-surf border border-stone-300 text-stone-700 focus-within:border-brand focus-within:ring-2 focus-within:ring-sage/40",
-  error: "bg-red-50/60 border-2 border-red-500 text-red-600",
-  success: "bg-surf border-2 border-brand text-brand",
+    "border-stone-200 bg-bg hover:border-stone-300 focus-within:border-brand focus-within:bg-surf focus-within:ring-4 focus-within:ring-mint",
+  error: "border-red-400 bg-red-50 focus-within:ring-4 focus-within:ring-red-100",
+  success: "border-brand bg-surf focus-within:ring-4 focus-within:ring-mint",
 };
 
-const fieldBase = "flex gap-2 px-3 py-2.5 rounded-lg text-sm transition";
+const fieldBase = "group flex min-h-11 gap-2.5 border px-4 text-sm text-stone-800 transition";
 const control =
-  "bg-transparent outline-hidden w-full placeholder:text-stone-400 disabled:cursor-not-allowed";
+  "w-full min-w-0 bg-transparent outline-hidden placeholder:text-stone-400 disabled:cursor-not-allowed";
+const iconCls = "h-4 w-4 shrink-0 text-stone-400 group-focus-within:text-brand";
+const off = "has-disabled:cursor-not-allowed has-disabled:opacity-55";
 
 function StatusIcon({ status }: { status: Status }) {
-  if (status === "error") return <Icon className="w-5 h-5 shrink-0" d={icons.error} />;
-  if (status === "success") return <Icon className="w-5 h-5 shrink-0" d={icons.check} />;
+  if (status === "error") return <Icon className="h-4 w-4 shrink-0 text-red-500" d={icons.error} />;
+  if (status === "success") return <Icon className="h-4 w-4 shrink-0 text-brand" d={icons.check} />;
   return null;
 }
 
-/* ---------- Field (label + hint/error) ---------- */
 type FieldProps = {
   label?: ReactNode;
   htmlFor?: string;
@@ -34,89 +37,84 @@ type FieldProps = {
 };
 
 export function Field({ label, htmlFor, hint, error, required, className, children }: FieldProps) {
+  const autoId = useId();
+  const id = htmlFor ?? autoId;
+
   return (
-    <div className={cn("space-y-1.5", className)}>
-      {label && (
-        <label htmlFor={htmlFor} className="sub block text-stone-700">
-          {label}
-          {required && <span className="ml-1 text-red-500">*</span>}
-        </label>
-      )}
-      {children}
-      {error ? (
-        <p className="text-xs text-red-600">{error}</p>
-      ) : hint ? (
-        <p className="text-xs text-stone-500">{hint}</p>
-      ) : null}
-    </div>
+    <FieldId.Provider value={id}>
+      <div className={cn("space-y-1.5", className)}>
+        {label && (
+          <label htmlFor={id} className="block pl-1 text-sm font-medium text-stone-600">
+            {label}
+            {required && <span className="ml-1 text-brand">*</span>}
+          </label>
+        )}
+        {children}
+        {error ? (
+          <p className="pl-1 text-xs text-red-600">{error}</p>
+        ) : hint ? (
+          <p className="pl-1 text-xs text-stone-500">{hint}</p>
+        ) : null}
+      </div>
+    </FieldId.Provider>
   );
 }
 
-/* ---------- Input ---------- */
 type InputProps = Omit<ComponentProps<"input">, "size"> & {
-  icon?: string; // path SVG dari lib/icons
+  icon?: string;
+  suffix?: ReactNode;
   status?: Status;
 };
 
-export function Input({ icon, status = "default", className, disabled, ...props }: InputProps) {
+export function Input({ icon, suffix, status = "default", className, id, ...props }: InputProps) {
+  const fieldId = useContext(FieldId);
+
   return (
-    <label
-      className={cn(
-        fieldBase,
-        "items-center",
-        box[status],
-        disabled && "cursor-not-allowed opacity-60",
-        className,
-      )}
-    >
-      {icon && <Icon className="w-5 h-5 shrink-0 text-stone-500" d={icon} />}
-      <input disabled={disabled} className={control} {...props} />
+    <label className={cn(fieldBase, "items-center rounded-full", box[status], off, className)}>
+      {icon && <Icon className={iconCls} d={icon} />}
+      <input
+        id={id ?? fieldId}
+        aria-invalid={status === "error" || undefined}
+        className={cn(
+          control,
+          "py-2.5 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none",
+        )}
+        {...props}
+      />
+      {suffix && <span className="shrink-0 text-xs text-stone-500">{suffix}</span>}
       <StatusIcon status={status} />
     </label>
   );
 }
 
-/* ---------- Select ---------- */
-type SelectProps = ComponentProps<"select"> & {
-  icon?: string;
-  status?: Status;
-};
+type SelectProps = ComponentProps<"select"> & { icon?: string; status?: Status };
 
-export function Select({ icon, status = "default", className, disabled, children, ...props }: SelectProps) {
+export function Select({ icon, status = "default", className, id, children, ...props }: SelectProps) {
+  const fieldId = useContext(FieldId);
+
   return (
-    <label
-      className={cn(
-        fieldBase,
-        "items-center",
-        box[status],
-        disabled && "cursor-not-allowed opacity-60",
-        className,
-      )}
-    >
-      {icon && <Icon className="w-5 h-5 shrink-0 text-stone-500" d={icon} />}
-      <select disabled={disabled} className={cn(control, "appearance-none cursor-pointer")} {...props}>
+    <label className={cn(fieldBase, "relative items-center rounded-full", box[status], off, className)}>
+      {icon && <Icon className={iconCls} d={icon} />}
+      <select
+        id={id ?? fieldId}
+        className={cn(control, "cursor-pointer appearance-none py-2.5 pr-7")}
+        {...props}
+      >
         {children}
       </select>
-      <Icon className="w-4 h-4 shrink-0 text-stone-500" d={icons.chevronDown} />
+      <Icon className={cn(iconCls, "pointer-events-none absolute right-4")} d={icons.chevronDown} />
     </label>
   );
 }
 
-/* ---------- Textarea ---------- */
 type TextareaProps = ComponentProps<"textarea"> & { status?: Status };
 
-export function Textarea({ status = "default", className, disabled, rows = 4, ...props }: TextareaProps) {
+export function Textarea({ status = "default", className, id, rows = 4, ...props }: TextareaProps) {
+  const fieldId = useContext(FieldId);
+
   return (
-    <label
-      className={cn(
-        fieldBase,
-        "items-start",
-        box[status],
-        disabled && "cursor-not-allowed opacity-60",
-        className,
-      )}
-    >
-      <textarea disabled={disabled} rows={rows} className={cn(control, "resize-y")} {...props} />
+    <label className={cn(fieldBase, "items-start rounded-3xl py-3", box[status], off, className)}>
+      <textarea id={id ?? fieldId} rows={rows} className={cn(control, "resize-y")} {...props} />
     </label>
   );
 }

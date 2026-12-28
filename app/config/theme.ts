@@ -8,4 +8,4 @@ export const accentPresets = {
 } as const;
 
 // Pilih preset, atau isi hex sendiri: export const accent: string = "#0EA5E9";
-export const accent: string = accentPresets.oranye;
+export const accent: string = accentPresets.hijau;
