@@ -12,6 +12,12 @@ export default [
     route("pengaturan/pengguna", "routes/users.tsx"),
     route("pengaturan/role", "routes/roles.tsx"),
     route("komponen", "routes/komponen.tsx"),
+    route("properti", "routes/placeholder.tsx", { id: "properti" }),
+route("tagihan", "routes/placeholder.tsx", { id: "tagihan" }),
+route("utilitas", "routes/placeholder.tsx", { id: "utilitas" }),
+route("smart-lock", "routes/placeholder.tsx", { id: "smart-lock" }),
+route("pengaturan/billing", "routes/placeholder.tsx", { id: "billing-settings" }),
+route("pengaturan/integrasi", "routes/placeholder.tsx", { id: "payment-integrations" }),
   ]),
 
     route("login", "routes/auth/login.tsx"),

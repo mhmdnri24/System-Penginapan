@@ -33,4 +33,18 @@ export const PERMISSION_DEFINITIONS = [
   ["roles.view", "roles", "Lihat Role"],
   ["roles.manage", "roles", "Kelola Role & Permission"],
   ["settings.manage", "settings", "Kelola Pengaturan"],
+  // Reports
+["reports.view", "reports", "Lihat Laporan"],
+
+// Utilities
+["utilities.view", "utilities", "Lihat Utilitas"],
+["utilities.manage", "utilities", "Kelola Utilitas"],
+
+// Billing configuration
+["billing_settings.view", "billing_settings", "Lihat Pengaturan Billing"],
+["billing_settings.manage", "billing_settings", "Kelola Pengaturan Billing"],
+
+// Payment integrations
+["integrations.view", "integrations", "Lihat Integrasi"],
+["integrations.manage", "integrations", "Kelola Integrasi Pembayaran"],
 ] as const;
