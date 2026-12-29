@@ -47,7 +47,7 @@ export async function listStructures(kind: StructureKind, organizationId: string
       ? await db.floor.findMany({ where, include: { building: { include: { property: { select: { id: true, code: true, name: true } }, _count: { select: { floors: true } } } }, _count: { select: { rooms: true } } }, orderBy: [{ building: { name: "asc" } }, { floorNumber: "asc" }] })
       : await db.roomType.findMany({ where, include: { property: { select: { id: true, code: true, name: true } }, _count: { select: { rooms: true } } }, orderBy: [{ property: { name: "asc" } }, { name: "asc" }] });
   return rows.map((r: any) => kind === "buildings"
-    ? { id: r.id, primary: r.code, name: r.name, parent: r.property.name, parentId: r.property.id, detail: `${r._count.floors} lantai`, fields: [{ label: "Kode", value: r.code }, { label: "Properti", value: r.property.name }, { label: "Jumlah lantai", value: String(r._count.floors) }] }
+    ? { id: r.id, primary: r.code, name: r.name, parent: r.property.name, parentId: r.property.id, detail: `${r._count.floors} lantai`, editValues: { propertyId: r.propertyId, code: r.code, name: r.name }, fields: [{ label: "Kode", value: r.code }, { label: "Properti", value: r.property.name }, { label: "Jumlah lantai", value: String(r._count.floors) }] }
     : kind === "floors"
       ? { id: r.id, primary: String(r.floorNumber), name: r.name || `Lantai ${r.floorNumber}`, parent: r.building.property.name + " · " + r.building.name, parentId: r.building.id, detail: `${r._count.rooms} kamar`, editValues: { buildingId: r.buildingId, floorNumber: r.floorNumber, name: r.name || "" }, fields: [{ label: "Nomor lantai", value: String(r.floorNumber) }, { label: "Gedung", value: r.building.name }, { label: "Properti", value: r.building.property.name }, { label: "Jumlah kamar", value: String(r._count.rooms) }] }
       : { id: r.id, primary: r.name, name: r.name, parent: r.property.name, parentId: r.property.id, detail: `${r._count.rooms} kamar`, editValues: { propertyId: r.propertyId, name: r.name, description: r.description || "" }, fields: [{ label: "Nama", value: r.name }, { label: "Properti", value: r.property.name }, { label: "Deskripsi", value: r.description || "—" }, { label: "Jumlah kamar", value: String(r._count.rooms) }] });
@@ -85,5 +85,13 @@ export async function deleteStructure(kind: StructureKind, organizationId: strin
     await (tx as any)[modelName(kind)].delete({ where: { id } });
     await tx.activityLog.create({ data: { organizationId, userId, action: `${kind}.deleted`, entityType: meta[kind].entity, entityId: id, description: `Menghapus ${meta[kind].singular.toLowerCase()}`, ipAddress: requestMeta?.ipAddress ?? null, userAgent: requestMeta?.userAgent ?? null } });
   });
+}
+export async function ensureStructurePermissions() {
+ const permissions = [
+  ["buildings.view","buildings","Lihat Gedung"],["buildings.create","buildings","Tambah Gedung"],["buildings.update","buildings","Ubah Gedung"],["buildings.delete","buildings","Hapus Gedung"],
+  ["floors.view","floors","Lihat Lantai"],["floors.create","floors","Tambah Lantai"],["floors.update","floors","Ubah Lantai"],["floors.delete","floors","Hapus Lantai"],
+  ["room_types.view","room_types","Lihat Tipe Kamar"],["room_types.create","room_types","Tambah Tipe Kamar"],["room_types.update","room_types","Ubah Tipe Kamar"],["room_types.delete","room_types","Hapus Tipe Kamar"],
+ ] as const;
+ await Promise.all(permissions.map(([code,module,name]) => prisma.permission.upsert({ where: { code }, update: { module,name }, create: { code,module,name } })));
 }
 export function structureMeta(kind: StructureKind) { return meta[kind]; }
