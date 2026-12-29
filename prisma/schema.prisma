@@ -359,28 +359,28 @@ model Property {
 }
 
 model PropertySetting {
-  id                      String             @id @default(uuid()) @db.Uuid
-  propertyId              String             @unique @db.Uuid
-  timezone                String             @default("Asia/Jakarta")
-  gracePeriodDays         Int                @default(3)
-  autoSuspendAccess       Boolean            @default(false)
+  id                          String               @id @default(uuid()) @db.Uuid
+  propertyId                  String               @unique @db.Uuid
+  timezone                    String               @default("Asia/Jakarta")
+  gracePeriodDays             Int                  @default(3)
+  autoSuspendAccess           Boolean              @default(false)
   // Legacy calendar-day settings are retained for compatibility.
-  invoiceGenerationDay    Int                @default(1)
-  defaultDueDay           Int                @default(5)
+  invoiceGenerationDay        Int                  @default(1)
+  defaultDueDay               Int                  @default(5)
   // Billing Engine configuration. Anchor 28, invoice generation H-3, due on anchor.
-  billingAnchorDay        Int                @default(28)
-  invoiceGenerationOffsetDays Int             @default(3)
-  defaultDueOffsetDays    Int                @default(0)
-  prorataMethod           ProrataMethod      @default(actual_calendar_days)
-  shortStayPricingMode    ShortStayPricingMode @default(combined)
-  minimumChargeDays       Int                @default(5)
-  shortStayMarkupPercent  Decimal            @default(50.00) @db.Decimal(7, 3)
-  shortStayMaxDays        Int                @default(7)
-  roundingMode            String             @default("HALF_UP") @db.VarChar(20)
-  lateFeeType             String             @default("fixed")
-  lateFeeValue            Decimal            @default(0) @db.Decimal(15, 2)
-  createdAt               DateTime           @default(now()) @db.Timestamptz(6)
-  updatedAt               DateTime           @updatedAt @db.Timestamptz(6)
+  billingAnchorDay            Int                  @default(28)
+  invoiceGenerationOffsetDays Int                  @default(3)
+  defaultDueOffsetDays        Int                  @default(0)
+  prorataMethod               ProrataMethod        @default(actual_calendar_days)
+  shortStayPricingMode        ShortStayPricingMode @default(combined)
+  minimumChargeDays           Int                  @default(5)
+  shortStayMarkupPercent      Decimal              @default(50.00) @db.Decimal(7, 3)
+  shortStayMaxDays            Int                  @default(7)
+  roundingMode                String               @default("HALF_UP") @db.VarChar(20)
+  lateFeeType                 String               @default("fixed")
+  lateFeeValue                Decimal              @default(0) @db.Decimal(15, 2)
+  createdAt                   DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt                   DateTime             @updatedAt @db.Timestamptz(6)
 
   property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
 
@@ -484,28 +484,28 @@ model Resident {
 }
 
 model Rental {
-  id             String       @id @default(uuid()) @db.Uuid
-  organizationId String       @db.Uuid
-  propertyId     String       @db.Uuid
-  roomId         String       @db.Uuid
-  rentalCode     String
-  startDate      DateTime     @db.Date
-  endDate        DateTime?    @db.Date
+  id                     String               @id @default(uuid()) @db.Uuid
+  organizationId         String               @db.Uuid
+  propertyId             String               @db.Uuid
+  roomId                 String               @db.Uuid
+  rentalCode             String
+  startDate              DateTime             @db.Date
+  endDate                DateTime?            @db.Date
   // billingDay is retained for compatibility with the first schema version.
-  billingDay     Int          @default(28)
-  billingAnchorDay       Int                @default(28)
-  prorataMethod          ProrataMethod      @default(actual_calendar_days)
+  billingDay             Int                  @default(28)
+  billingAnchorDay       Int                  @default(28)
+  prorataMethod          ProrataMethod        @default(actual_calendar_days)
   shortStayPricingMode   ShortStayPricingMode @default(combined)
-  minimumChargeDays      Int                @default(5)
-  shortStayMarkupPercent Decimal            @default(50.00) @db.Decimal(7, 3)
-  shortStayMaxDays       Int                @default(7)
+  minimumChargeDays      Int                  @default(5)
+  shortStayMarkupPercent Decimal              @default(50.00) @db.Decimal(7, 3)
+  shortStayMaxDays       Int                  @default(7)
   billingSnapshot        Json?
-  rentalPrice    Decimal      @db.Decimal(15, 2)
-  depositAmount  Decimal      @default(0) @db.Decimal(15, 2)
-  notes          String?
-  status         RentalStatus @default(draft)
-  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime     @updatedAt @db.Timestamptz(6)
+  rentalPrice            Decimal              @db.Decimal(15, 2)
+  depositAmount          Decimal              @default(0) @db.Decimal(15, 2)
+  notes                  String?
+  status                 RentalStatus         @default(draft)
+  createdAt              DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime             @updatedAt @db.Timestamptz(6)
 
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   property     Property         @relation(fields: [propertyId], references: [id], onDelete: Restrict)
@@ -539,14 +539,14 @@ model RentalResident {
 }
 
 model BillingPeriod {
-  id                String   @id @default(uuid()) @db.Uuid
-  propertyId        String   @db.Uuid
+  id               String   @id @default(uuid()) @db.Uuid
+  propertyId       String   @db.Uuid
   // Month/year are reporting labels; exact boundaries are authoritative.
-  periodMonth       Int
-  periodYear        Int
-  startDate         DateTime @db.Date
-  endDateExclusive  DateTime @map("endDate") @db.Date
-  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  periodMonth      Int
+  periodYear       Int
+  startDate        DateTime @db.Date
+  endDateExclusive DateTime @map("endDate") @db.Date
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
 
   property Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
   invoices Invoice[]
@@ -557,30 +557,30 @@ model BillingPeriod {
 }
 
 model Invoice {
-  id              String        @id @default(uuid()) @db.Uuid
-  rentalId        String        @db.Uuid
-  billingPeriodId String        @db.Uuid
-  invoiceNumber   String        @unique
-  invoiceType     InvoiceType   @default(recurring)
-  periodStart     DateTime?     @db.Date
-  periodEndExclusive DateTime?  @db.Date
-  pricingSnapshot Json?
-  issueDate       DateTime      @db.Date
-  dueDate         DateTime      @db.Date
-  subtotal        Decimal       @default(0) @db.Decimal(15, 2)
-  discountAmount  Decimal       @default(0) @db.Decimal(15, 2)
-  penaltyAmount   Decimal       @default(0) @db.Decimal(15, 2)
-  totalAmount     Decimal       @default(0) @db.Decimal(15, 2)
-  paidAmount      Decimal       @default(0) @db.Decimal(15, 2)
-  status          InvoiceStatus @default(draft)
-  notes           String?
-  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+  id                 String        @id @default(uuid()) @db.Uuid
+  rentalId           String        @db.Uuid
+  billingPeriodId    String        @db.Uuid
+  invoiceNumber      String        @unique
+  invoiceType        InvoiceType   @default(recurring)
+  periodStart        DateTime?     @db.Date
+  periodEndExclusive DateTime?     @db.Date
+  pricingSnapshot    Json?
+  issueDate          DateTime      @db.Date
+  dueDate            DateTime      @db.Date
+  subtotal           Decimal       @default(0) @db.Decimal(15, 2)
+  discountAmount     Decimal       @default(0) @db.Decimal(15, 2)
+  penaltyAmount      Decimal       @default(0) @db.Decimal(15, 2)
+  totalAmount        Decimal       @default(0) @db.Decimal(15, 2)
+  paidAmount         Decimal       @default(0) @db.Decimal(15, 2)
+  status             InvoiceStatus @default(draft)
+  notes              String?
+  createdAt          DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(6)
 
-  rental        Rental              @relation(fields: [rentalId], references: [id], onDelete: Restrict)
-  billingPeriod BillingPeriod       @relation(fields: [billingPeriodId], references: [id], onDelete: Restrict)
-  items         InvoiceItem[]
-  allocations   PaymentAllocation[]
+  rental              Rental                      @relation(fields: [rentalId], references: [id], onDelete: Restrict)
+  billingPeriod       BillingPeriod               @relation(fields: [billingPeriodId], references: [id], onDelete: Restrict)
+  items               InvoiceItem[]
+  allocations         PaymentAllocation[]
   gatewayTransactions PaymentGatewayTransaction[]
 
   @@unique([rentalId, billingPeriodId])
@@ -589,20 +589,20 @@ model Invoice {
 }
 
 model InvoiceItem {
-  id               String          @id @default(uuid()) @db.Uuid
-  invoiceId        String          @db.Uuid
-  utilityReadingId String?         @unique @db.Uuid
-  itemType         InvoiceItemType @default(other)
-  description      String
-  quantity         Decimal         @default(1) @db.Decimal(15, 3)
-  unitPrice        Decimal         @default(0) @db.Decimal(15, 2)
-  totalPrice       Decimal         @default(0) @db.Decimal(15, 2)
-  actualDays       Int?
-  billableDays     Int?
-  cycleDays        Int?
-  markupPercent    Decimal?        @db.Decimal(7, 3)
+  id                  String          @id @default(uuid()) @db.Uuid
+  invoiceId           String          @db.Uuid
+  utilityReadingId    String?         @unique @db.Uuid
+  itemType            InvoiceItemType @default(other)
+  description         String
+  quantity            Decimal         @default(1) @db.Decimal(15, 3)
+  unitPrice           Decimal         @default(0) @db.Decimal(15, 2)
+  totalPrice          Decimal         @default(0) @db.Decimal(15, 2)
+  actualDays          Int?
+  billableDays        Int?
+  cycleDays           Int?
+  markupPercent       Decimal?        @db.Decimal(7, 3)
   calculationSnapshot Json?
-  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
+  createdAt           DateTime        @default(now()) @db.Timestamptz(6)
 
   invoice        Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   utilityReading UtilityReading? @relation(fields: [utilityReadingId], references: [id], onDelete: SetNull)
@@ -612,19 +612,19 @@ model InvoiceItem {
 }
 
 model Payment {
-  id             String            @id @default(uuid()) @db.Uuid
-  organizationId String            @db.Uuid
-  residentId     String            @db.Uuid
-  paymentNumber  String            @unique
-  idempotencyKey String?           @unique @db.VarChar(120)
-  amount         Decimal           @db.Decimal(15, 2)
-  unallocatedAmount Decimal         @default(0) @db.Decimal(15, 2)
-  method         PaymentMethodType
-  paidAt         DateTime?         @db.Timestamptz(6)
-  status         PaymentStatus     @default(pending)
-  notes          String?
-  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime          @updatedAt @db.Timestamptz(6)
+  id                String            @id @default(uuid()) @db.Uuid
+  organizationId    String            @db.Uuid
+  residentId        String            @db.Uuid
+  paymentNumber     String            @unique
+  idempotencyKey    String?           @unique @db.VarChar(120)
+  amount            Decimal           @db.Decimal(15, 2)
+  unallocatedAmount Decimal           @default(0) @db.Decimal(15, 2)
+  method            PaymentMethodType
+  paidAt            DateTime?         @db.Timestamptz(6)
+  status            PaymentStatus     @default(pending)
+  notes             String?
+  createdAt         DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime          @updatedAt @db.Timestamptz(6)
 
   organization        Organization                @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   resident            Resident                    @relation(fields: [residentId], references: [id], onDelete: Restrict)
@@ -670,7 +670,7 @@ model PaymentGatewayTransaction {
   createdAt             DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt             DateTime  @updatedAt @db.Timestamptz(6)
 
-  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  payment Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
 
   @@unique([provider, externalTransactionId])
@@ -777,8 +777,8 @@ model LockAccount {
   createdAt             DateTime     @default(now()) @db.Timestamptz(6)
   updatedAt             DateTime     @updatedAt @db.Timestamptz(6)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  provider     LockProvider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider     LockProvider  @relation(fields: [providerId], references: [id], onDelete: Restrict)
   devices      LockDevice[]
   gateways     LockGateway[]
   webhooks     LockWebhook[]
@@ -801,7 +801,7 @@ model LockDevice {
   createdAt      DateTime           @default(now()) @db.Timestamptz(6)
   updatedAt      DateTime           @updatedAt @db.Timestamptz(6)
 
-  account         LockAccount      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account         LockAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
   roomAssignments LockDeviceRoom[]
   accessGrants    AccessGrant[]
   commands        LockCommand[]
@@ -833,22 +833,22 @@ model LockDeviceRoom {
 }
 
 model LockGateway {
-  id                 String             @id @default(uuid()) @db.Uuid
-  accountId          String             @db.Uuid
-  externalGatewayId  String
-  gatewayName        String?
-  gatewayMac         String?
-  gatewayVersion     String?
-  firmwareVersion    String?
-  onlineStatus       DeviceOnlineStatus @default(unknown)
-  lastSeenAt         DateTime?          @db.Timestamptz(6)
-  lastSyncedAt       DateTime?          @db.Timestamptz(6)
-  rawMetadata        Json?
-  createdAt          DateTime           @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime           @updatedAt @db.Timestamptz(6)
+  id                String             @id @default(uuid()) @db.Uuid
+  accountId         String             @db.Uuid
+  externalGatewayId String
+  gatewayName       String?
+  gatewayMac        String?
+  gatewayVersion    String?
+  firmwareVersion   String?
+  onlineStatus      DeviceOnlineStatus @default(unknown)
+  lastSeenAt        DateTime?          @db.Timestamptz(6)
+  lastSyncedAt      DateTime?          @db.Timestamptz(6)
+  rawMetadata       Json?
+  createdAt         DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @db.Timestamptz(6)
 
-  account      LockAccount          @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  deviceLinks  LockDeviceGateway[]
+  account     LockAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  deviceLinks LockDeviceGateway[]
 
   @@unique([accountId, externalGatewayId])
   @@index([accountId, onlineStatus])
@@ -1098,21 +1098,21 @@ model ActivityLog {
 }
 
 model BillingRun {
-  id               String           @id @default(uuid()) @db.Uuid
-  organizationId   String           @db.Uuid
-  propertyId       String           @db.Uuid
-  runNumber        String           @unique @db.VarChar(50)
-  billingDate      DateTime         @db.Date
-  status           BillingRunStatus @default(running)
-  totalRentals     Int              @default(0)
-  generatedCount   Int              @default(0)
-  skippedCount     Int              @default(0)
-  failedCount      Int              @default(0)
-  idempotencyKey   String           @unique @db.VarChar(120)
-  errorSummary     Json?
-  startedAt        DateTime         @default(now()) @db.Timestamptz(6)
-  completedAt      DateTime?        @db.Timestamptz(6)
-  createdAt        DateTime         @default(now()) @db.Timestamptz(6)
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
+  propertyId     String           @db.Uuid
+  runNumber      String           @unique @db.VarChar(50)
+  billingDate    DateTime         @db.Date
+  status         BillingRunStatus @default(running)
+  totalRentals   Int              @default(0)
+  generatedCount Int              @default(0)
+  skippedCount   Int              @default(0)
+  failedCount    Int              @default(0)
+  idempotencyKey String           @unique @db.VarChar(120)
+  errorSummary   Json?
+  startedAt      DateTime         @default(now()) @db.Timestamptz(6)
+  completedAt    DateTime?        @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   property     Property     @relation(fields: [propertyId], references: [id], onDelete: Restrict)

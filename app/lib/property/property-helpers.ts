@@ -1,5 +1,6 @@
 import type { RecordStatus } from "../../generated/prisma/client";
-import type { PropertySettingsInput } from "../../schemas/property/property-settings-schema";
+import type { PropertySettingsInput } from "../../routes/properties/schemas/property-settings-schema";
+// import type { PropertySettingsInput } from "../../schemas/property/property-settings-schema";
 
 export function parseBooleanFormValue(value: FormDataEntryValue | null, fallback = false): boolean {
   if (typeof value !== "string") return fallback;
