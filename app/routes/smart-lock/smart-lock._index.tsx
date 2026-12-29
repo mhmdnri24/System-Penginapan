@@ -80,6 +80,7 @@ export async function action({ request }: { request: Request }) {
     }
     return data({ ok: false, message: "Aksi tidak dikenal." }, { status: 400 });
   } catch (error) {
+    console.error("[smart-lock.action]", error);
     if (error instanceof SmartLockDomainError) {
       return data({ ok: false, message: error.message }, { status: error.status });
     }
