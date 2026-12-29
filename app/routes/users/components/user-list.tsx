@@ -17,6 +17,8 @@ type Props = {
   };
   filters: { search: string; status: string; pageSize: string };
   canCreate: boolean;
+  canEdit: boolean;
+  currentMemberId: string;
   busy: boolean;
   message?: { ok?: boolean; message?: string };
 };
@@ -25,14 +27,14 @@ const pill = "soft inline-flex items-center rounded-full px-4 py-1.5 text-xs fon
 const th = "px-4 py-3 text-left font-medium whitespace-nowrap";
 const td = "px-4 py-3 align-middle";
 
-export function UserList({ result, filters, canCreate, busy, message }: Props) {
+export function UserList({ result, filters, canCreate, canEdit, currentMemberId, busy, message }: Props) {
   const href = (patch: Record<string, string | number>) => {
     const params = new URLSearchParams({ ...filters, page: "1" });
     for (const [key, value] of Object.entries(patch)) params.set(key, String(value));
     return "/pengaturan/pengguna?" + params.toString();
   };
   const stats = [
-    ["Total anggota", result.statistics.total, icons.users],
+    ["Total anggota", result.statistics.total, icons.user],
     ["Aktif", result.statistics.active, icons.check],
     ["Nonaktif", result.statistics.inactive, icons.close],
   ] as const;
@@ -108,7 +110,7 @@ export function UserList({ result, filters, canCreate, busy, message }: Props) {
                   <td className={td}>
                     <div className="flex justify-end gap-2">
                       <Link to={"/pengaturan/pengguna/" + member.id} className={pill}>Detail</Link>
-                      <Link to={"/pengaturan/pengguna/" + member.id + "/edit"} className={pill}>Edit</Link>
+                      {(canEdit || member.id === currentMemberId) && <Link to={"/pengaturan/pengguna/" + member.id + "/edit"} className={pill}>Edit</Link> }
                     </div>
                   </td>
                 </tr>
