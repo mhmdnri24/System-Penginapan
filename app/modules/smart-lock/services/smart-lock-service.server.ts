@@ -22,7 +22,10 @@ export type SmartLockActor = {
 };
 
 export class SmartLockDomainError extends Error {
-  constructor(message: string, public status = 400) {
+  constructor(
+    message: string,
+    public status = 400,
+  ) {
     super(message);
     this.name = "SmartLockDomainError";
   }
@@ -74,9 +77,21 @@ export async function getSmartLockDashboard(actor: SmartLockActor) {
       data: { status: "expired" },
     }),
   ]);
-  const [accounts, devices, gateways, rooms, recentEvents, recentCommands, activeRentalResidents, accessGrants] = await Promise.all([
+  const [
+    accounts,
+    devices,
+    gateways,
+    rooms,
+    recentEvents,
+    recentCommands,
+    activeRentalResidents,
+    accessGrants,
+  ] = await Promise.all([
     prisma.lockAccount.findMany({
-      where: { organizationId: actor.organizationId, provider: { code: "TTLOCK" } },
+      where: {
+        organizationId: actor.organizationId,
+        provider: { code: "TTLOCK" },
+      },
       include: {
         provider: { select: { name: true, code: true } },
         _count: { select: { devices: true, gateways: true, webhooks: true } },
@@ -94,14 +109,33 @@ export async function getSmartLockDashboard(actor: SmartLockActor) {
               select: {
                 code: true,
                 name: true,
-                floor: { select: { name: true, floorNumber: true, building: { select: { name: true, property: { select: { name: true } } } } } },
+                floor: {
+                  select: {
+                    name: true,
+                    floorNumber: true,
+                    building: {
+                      select: {
+                        name: true,
+                        property: { select: { name: true } },
+                      },
+                    },
+                  },
+                },
               },
             },
           },
         },
         gatewayLinks: {
           where: { isConnected: true },
-          include: { gateway: { select: { gatewayName: true, gatewayMac: true, onlineStatus: true } } },
+          include: {
+            gateway: {
+              select: {
+                gatewayName: true,
+                gatewayMac: true,
+                onlineStatus: true,
+              },
+            },
+          },
         },
         _count: { select: { credentials: true, events: true } },
       },
@@ -113,21 +147,44 @@ export async function getSmartLockDashboard(actor: SmartLockActor) {
       orderBy: [{ onlineStatus: "asc" }, { gatewayName: "asc" }],
     }),
     prisma.room.findMany({
-      where: { floor: { building: { property: { organizationId: actor.organizationId } } } },
-      select: {
-        id: true, code: true, name: true,
-        floor: { select: { name: true, floorNumber: true, building: { select: { name: true, property: { select: { name: true } } } } } },
+      where: {
+        floor: {
+          building: { property: { organizationId: actor.organizationId } },
+        },
       },
-      orderBy: [{ floor: { building: { property: { name: "asc" } } } }, { code: "asc" }],
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        floor: {
+          select: {
+            name: true,
+            floorNumber: true,
+            building: {
+              select: { name: true, property: { select: { name: true } } },
+            },
+          },
+        },
+      },
+      orderBy: [
+        { floor: { building: { property: { name: "asc" } } } },
+        { code: "asc" },
+      ],
     }),
     prisma.lockEvent.findMany({
-      where: { lockDevice: { account: { organizationId: actor.organizationId } } },
-      include: { lockDevice: { select: { lockName: true, externalLockId: true } } },
+      where: {
+        lockDevice: { account: { organizationId: actor.organizationId } },
+      },
+      include: {
+        lockDevice: { select: { lockName: true, externalLockId: true } },
+      },
       orderBy: { eventAt: "desc" },
       take: 12,
     }),
     prisma.lockCommand.findMany({
-      where: { lockDevice: { account: { organizationId: actor.organizationId } } },
+      where: {
+        lockDevice: { account: { organizationId: actor.organizationId } },
+      },
       include: { lockDevice: { select: { lockName: true } } },
       orderBy: { requestedAt: "desc" },
       take: 8,
@@ -143,7 +200,10 @@ export async function getSmartLockDashboard(actor: SmartLockActor) {
         resident: { select: { fullName: true, residentCode: true } },
         rental: {
           select: {
-            id: true, rentalCode: true, startDate: true, endDate: true,
+            id: true,
+            rentalCode: true,
+            startDate: true,
+            endDate: true,
             property: { select: { settings: { select: { timezone: true } } } },
             room: { select: { code: true } },
           },
@@ -164,8 +224,12 @@ export async function getSmartLockDashboard(actor: SmartLockActor) {
           orderBy: { createdAt: "desc" },
           take: 1,
           select: {
-            id: true, credentialName: true, status: true,
-            validFrom: true, validUntil: true, createdAt: true,
+            id: true,
+            credentialName: true,
+            status: true,
+            validFrom: true,
+            validUntil: true,
+            createdAt: true,
           },
         },
       },
@@ -208,7 +272,9 @@ export async function getSmartLockDashboard(actor: SmartLockActor) {
         roomName: assignment.room.name,
         propertyName: assignment.room.floor.building.property.name,
         buildingName: assignment.room.floor.building.name,
-        floorName: assignment.room.floor.name || `Lantai ${assignment.room.floor.floorNumber}`,
+        floorName:
+          assignment.room.floor.name ||
+          `Lantai ${assignment.room.floor.floorNumber}`,
       })),
     })),
     gateways: gateways.map((gateway) => ({
@@ -270,34 +336,54 @@ export async function getSmartLockDashboard(actor: SmartLockActor) {
     statistics: {
       accounts: accounts.length,
       devices: devices.length,
-      onlineDevices: devices.filter((device) => device.onlineStatus === "online").length,
+      onlineDevices: devices.filter(
+        (device) => device.onlineStatus === "online",
+      ).length,
       gateways: gateways.length,
-      onlineGateways: gateways.filter((gateway) => gateway.onlineStatus === "online").length,
-      assignedDevices: devices.filter((device) => device.roomAssignments.length > 0).length,
-      unassignedDevices: devices.filter((device) => device.roomAssignments.length === 0).length,
+      onlineGateways: gateways.filter(
+        (gateway) => gateway.onlineStatus === "online",
+      ).length,
+      assignedDevices: devices.filter(
+        (device) => device.roomAssignments.length > 0,
+      ).length,
+      unassignedDevices: devices.filter(
+        (device) => device.roomAssignments.length === 0,
+      ).length,
     },
   };
 }
 
-export async function connectTTLockAccount(actor: SmartLockActor, raw: {
-  accountName: string;
-  username: string;
-  password: string;
-}) {
+export async function connectTTLockAccount(
+  actor: SmartLockActor,
+  raw: {
+    accountName: string;
+    username: string;
+    password: string;
+  },
+) {
   if (!isTTLockConfigured()) {
-    throw new SmartLockDomainError("Konfigurasi TTLock server belum lengkap. Periksa environment variables.", 503);
+    throw new SmartLockDomainError(
+      "Konfigurasi TTLock server belum lengkap. Periksa environment variables.",
+      503,
+    );
   }
   const accountName = raw.accountName.trim();
   const username = raw.username.trim();
   if (!accountName || !username || !raw.password) {
-    throw new SmartLockDomainError("Nama akun, username TTLock, dan password wajib diisi.");
+    throw new SmartLockDomainError(
+      "Nama akun, username TTLock, dan password wajib diisi.",
+    );
   }
 
   let token;
   try {
     token = await requestTTLockToken(username, raw.password);
   } catch (error) {
-    throw new SmartLockDomainError(error instanceof Error ? error.message : "Autentikasi TTLock gagal.", 400);
+    console.log(error,'error ttlock')
+    throw new SmartLockDomainError(
+      error instanceof Error ? error.message : "Autentikasi TTLock gagal.",
+      400,
+    );
   }
 
   const provider = await prisma.lockProvider.upsert({
@@ -320,30 +406,68 @@ export async function connectTTLockAccount(actor: SmartLockActor, raw: {
 
   const account = await prisma.$transaction(async (tx) => {
     const saved = existing
-      ? await tx.lockAccount.update({ where: { id: existing.id }, data: tokenData })
+      ? await tx.lockAccount.update({
+          where: { id: existing.id },
+          data: tokenData,
+        })
       : await tx.lockAccount.create({
-          data: { ...tokenData, organizationId: actor.organizationId, providerId: provider.id },
+          data: {
+            ...tokenData,
+            organizationId: actor.organizationId,
+            providerId: provider.id,
+          },
         });
-    await audit(tx, actor, "smart_lock.account.connected", "LockAccount", saved.id, `Menghubungkan akun TTLock ${accountName}`);
+    await audit(
+      tx,
+      actor,
+      "smart_lock.account.connected",
+      "LockAccount",
+      saved.id,
+      `Menghubungkan akun TTLock ${accountName}`,
+    );
     return saved;
   });
-  return { id: account.id, accountName: account.accountName, externalUserId: account.externalUserId };
+  return {
+    id: account.id,
+    accountName: account.accountName,
+    externalUserId: account.externalUserId,
+  };
 }
 
 async function getValidAccessToken(actor: SmartLockActor, accountId: string) {
   const account = await prisma.lockAccount.findFirst({
-    where: { id: accountId, organizationId: actor.organizationId, provider: { code: "TTLOCK" }, status: "active" },
+    where: {
+      id: accountId,
+      organizationId: actor.organizationId,
+      provider: { code: "TTLOCK" },
+      status: "active",
+    },
   });
-  if (!account) throw new SmartLockDomainError("Akun TTLock tidak ditemukan atau tidak aktif.", 404);
+  if (!account)
+    throw new SmartLockDomainError(
+      "Akun TTLock tidak ditemukan atau tidak aktif.",
+      404,
+    );
   if (!account.accessTokenEncrypted || !account.refreshTokenEncrypted) {
-    throw new SmartLockDomainError("Token TTLock belum tersedia. Hubungkan ulang akun.", 409);
+    throw new SmartLockDomainError(
+      "Token TTLock belum tersedia. Hubungkan ulang akun.",
+      409,
+    );
   }
-  if (account.tokenExpiresAt && account.tokenExpiresAt.getTime() > Date.now() + 5 * 60_000) {
-    return { account, accessToken: decryptSecret(account.accessTokenEncrypted) };
+  if (
+    account.tokenExpiresAt &&
+    account.tokenExpiresAt.getTime() > Date.now() + 5 * 60_000
+  ) {
+    return {
+      account,
+      accessToken: decryptSecret(account.accessTokenEncrypted),
+    };
   }
 
   try {
-    const refreshed = await refreshTTLockToken(decryptSecret(account.refreshTokenEncrypted));
+    const refreshed = await refreshTTLockToken(
+      decryptSecret(account.refreshTokenEncrypted),
+    );
     const updated = await prisma.lockAccount.update({
       where: { id: account.id },
       data: {
@@ -354,7 +478,12 @@ async function getValidAccessToken(actor: SmartLockActor, accountId: string) {
     });
     return { account: updated, accessToken: refreshed.access_token };
   } catch (error) {
-    throw new SmartLockDomainError(error instanceof Error ? error.message : "Gagal memperbarui token TTLock.", 502);
+    throw new SmartLockDomainError(
+      error instanceof Error
+        ? error.message
+        : "Gagal memperbarui token TTLock.",
+      502,
+    );
   }
 }
 
@@ -367,26 +496,41 @@ async function getAllPages<T>(
   const result: T[] = [];
   for (let pageNo = 1; pageNo <= 100; pageNo += 1) {
     const page = await ttlockGet<TTLockPage<T>>(path, accessToken, {
-      pageNo, pageSize, ...extra,
+      pageNo,
+      pageSize,
+      ...extra,
     });
     const rows = Array.isArray(page.list) ? page.list : [];
     result.push(...rows);
-    if (rows.length === 0 || (page.pages != null && pageNo >= page.pages) || rows.length < pageSize) break;
+    if (
+      rows.length === 0 ||
+      (page.pages != null && pageNo >= page.pages) ||
+      rows.length < pageSize
+    )
+      break;
   }
   return result;
 }
 
-export async function syncTTLockAccount(actor: SmartLockActor, accountId: string) {
+export async function syncTTLockAccount(
+  actor: SmartLockActor,
+  accountId: string,
+) {
   const { account, accessToken } = await getValidAccessToken(actor, accountId);
   let locks: TTLockLock[];
   let gateways: TTLockGateway[];
   try {
     [locks, gateways] = await Promise.all([
       getAllPages<TTLockLock>("/v3/lock/list", accessToken, 200),
-      getAllPages<TTLockGateway>("/v3/gateway/list", accessToken, 200, { orderBy: 0 }),
+      getAllPages<TTLockGateway>("/v3/gateway/list", accessToken, 200, {
+        orderBy: 0,
+      }),
     ]);
   } catch (error) {
-    throw new SmartLockDomainError(error instanceof Error ? error.message : "Sinkronisasi TTLock gagal.", 502);
+    throw new SmartLockDomainError(
+      error instanceof Error ? error.message : "Sinkronisasi TTLock gagal.",
+      502,
+    );
   }
 
   // Fetch cloud data before opening the database transaction. TTLock gateway calls can take
@@ -396,7 +540,9 @@ export async function syncTTLockAccount(actor: SmartLockActor, accountId: string
   for (const gateway of gateways) {
     try {
       const response = await ttlockGet<{ list?: TTLockGatewayDevice[] }>(
-        "/v3/gateway/listDevice", accessToken, { gatewayId: gateway.gatewayId },
+        "/v3/gateway/listDevice",
+        accessToken,
+        { gatewayId: gateway.gatewayId },
       );
       gatewayDeviceLists.set(
         String(gateway.gatewayId),
@@ -413,17 +559,31 @@ export async function syncTTLockAccount(actor: SmartLockActor, accountId: string
     for (const lock of locks) {
       const externalLockId = String(lock.lockId);
       const row = await tx.lockDevice.upsert({
-        where: { accountId_externalLockId: { accountId: account.id, externalLockId } },
+        where: {
+          accountId_externalLockId: { accountId: account.id, externalLockId },
+        },
         create: {
           accountId: account.id,
           externalLockId,
-          lockName: lock.lockAlias?.trim() || lock.lockName?.trim() || `Lock ${externalLockId}`,
-          batteryLevel: typeof lock.electricQuantity === "number" ? lock.electricQuantity : null,
+          lockName:
+            lock.lockAlias?.trim() ||
+            lock.lockName?.trim() ||
+            `Lock ${externalLockId}`,
+          batteryLevel:
+            typeof lock.electricQuantity === "number"
+              ? lock.electricQuantity
+              : null,
           onlineStatus: "unknown",
         },
         update: {
-          lockName: lock.lockAlias?.trim() || lock.lockName?.trim() || `Lock ${externalLockId}`,
-          batteryLevel: typeof lock.electricQuantity === "number" ? lock.electricQuantity : null,
+          lockName:
+            lock.lockAlias?.trim() ||
+            lock.lockName?.trim() ||
+            `Lock ${externalLockId}`,
+          batteryLevel:
+            typeof lock.electricQuantity === "number"
+              ? lock.electricQuantity
+              : null,
         },
         select: { id: true },
       });
@@ -433,21 +593,42 @@ export async function syncTTLockAccount(actor: SmartLockActor, accountId: string
     for (const gateway of gateways) {
       const externalGatewayId = String(gateway.gatewayId);
       const savedGateway = await tx.lockGateway.upsert({
-        where: { accountId_externalGatewayId: { accountId: account.id, externalGatewayId } },
+        where: {
+          accountId_externalGatewayId: {
+            accountId: account.id,
+            externalGatewayId,
+          },
+        },
         create: {
           accountId: account.id,
           externalGatewayId,
           gatewayName: gateway.gatewayName ?? null,
           gatewayMac: gateway.gatewayMac ?? null,
-          gatewayVersion: gateway.gatewayVersion == null ? null : String(gateway.gatewayVersion),
-          onlineStatus: gateway.isOnline === 1 ? "online" : gateway.isOnline === 0 ? "offline" : "unknown",
+          gatewayVersion:
+            gateway.gatewayVersion == null
+              ? null
+              : String(gateway.gatewayVersion),
+          onlineStatus:
+            gateway.isOnline === 1
+              ? "online"
+              : gateway.isOnline === 0
+                ? "offline"
+                : "unknown",
           lastSyncedAt: new Date(),
         },
         update: {
           gatewayName: gateway.gatewayName ?? null,
           gatewayMac: gateway.gatewayMac ?? null,
-          gatewayVersion: gateway.gatewayVersion == null ? null : String(gateway.gatewayVersion),
-          onlineStatus: gateway.isOnline === 1 ? "online" : gateway.isOnline === 0 ? "offline" : "unknown",
+          gatewayVersion:
+            gateway.gatewayVersion == null
+              ? null
+              : String(gateway.gatewayVersion),
+          onlineStatus:
+            gateway.isOnline === 1
+              ? "online"
+              : gateway.isOnline === 0
+                ? "offline"
+                : "unknown",
           lastSyncedAt: new Date(),
         },
         select: { id: true },
@@ -460,24 +641,36 @@ export async function syncTTLockAccount(actor: SmartLockActor, accountId: string
         });
       }
 
-      for (const linkedDevice of gatewayDeviceLists.get(externalGatewayId) ?? []) {
+      for (const linkedDevice of gatewayDeviceLists.get(externalGatewayId) ??
+        []) {
         if (linkedDevice.deviceType !== 0) continue;
         const lockDeviceId = lockIds.get(String(linkedDevice.deviceId));
         if (!lockDeviceId) continue;
         await tx.lockDeviceGateway.upsert({
-          where: { lockDeviceId_gatewayId: { lockDeviceId, gatewayId: savedGateway.id } },
+          where: {
+            lockDeviceId_gatewayId: {
+              lockDeviceId,
+              gatewayId: savedGateway.id,
+            },
+          },
           create: {
             lockDeviceId,
             gatewayId: savedGateway.id,
-            rssi: typeof linkedDevice.rssi === "number" ? linkedDevice.rssi : null,
+            rssi:
+              typeof linkedDevice.rssi === "number" ? linkedDevice.rssi : null,
             isConnected: true,
-            lastSeenAt: linkedDevice.updateDate ? new Date(linkedDevice.updateDate) : null,
+            lastSeenAt: linkedDevice.updateDate
+              ? new Date(linkedDevice.updateDate)
+              : null,
             lastSyncedAt: new Date(),
           },
           update: {
-            rssi: typeof linkedDevice.rssi === "number" ? linkedDevice.rssi : null,
+            rssi:
+              typeof linkedDevice.rssi === "number" ? linkedDevice.rssi : null,
             isConnected: true,
-            lastSeenAt: linkedDevice.updateDate ? new Date(linkedDevice.updateDate) : null,
+            lastSeenAt: linkedDevice.updateDate
+              ? new Date(linkedDevice.updateDate)
+              : null,
             lastSyncedAt: new Date(),
           },
         });
@@ -498,33 +691,62 @@ export async function syncTTLockAccount(actor: SmartLockActor, accountId: string
         },
       });
     }
-    await audit(tx, actor, "smart_lock.account.synced", "LockAccount", account.id,
-      `Sinkronisasi akun TTLock selesai: ${locks.length} lock dan ${gateways.length} gateway`);
+    await audit(
+      tx,
+      actor,
+      "smart_lock.account.synced",
+      "LockAccount",
+      account.id,
+      `Sinkronisasi akun TTLock selesai: ${locks.length} lock dan ${gateways.length} gateway`,
+    );
   });
 
   return { lockCount: locks.length, gatewayCount: gateways.length };
 }
 
-export async function assignLockToRoom(actor: SmartLockActor, lockDeviceId: string, roomId: string) {
+export async function assignLockToRoom(
+  actor: SmartLockActor,
+  lockDeviceId: string,
+  roomId: string,
+) {
   const [device, room] = await Promise.all([
     prisma.lockDevice.findFirst({
-      where: { id: lockDeviceId, account: { organizationId: actor.organizationId } },
+      where: {
+        id: lockDeviceId,
+        account: { organizationId: actor.organizationId },
+      },
       select: { id: true, lockName: true },
     }),
     prisma.room.findFirst({
-      where: { id: roomId, floor: { building: { property: { organizationId: actor.organizationId } } } },
+      where: {
+        id: roomId,
+        floor: {
+          building: { property: { organizationId: actor.organizationId } },
+        },
+      },
       select: { id: true, code: true },
     }),
   ]);
-  if (!device) throw new SmartLockDomainError("Perangkat tidak ditemukan pada organisasi aktif.", 404);
-  if (!room) throw new SmartLockDomainError("Kamar tidak ditemukan pada organisasi aktif.", 404);
+  if (!device)
+    throw new SmartLockDomainError(
+      "Perangkat tidak ditemukan pada organisasi aktif.",
+      404,
+    );
+  if (!room)
+    throw new SmartLockDomainError(
+      "Kamar tidak ditemukan pada organisasi aktif.",
+      404,
+    );
 
   const conflicting = await prisma.lockDeviceRoom.findFirst({
     where: { lockDeviceId, isActive: true, NOT: { roomId } },
     select: { room: { select: { code: true } } },
   });
   if (conflicting) {
-    throw new SmartLockDomainError(`Perangkat sudah terhubung ke kamar ${conflicting.room.code}. Lepaskan pengaitan lama terlebih dahulu.`, 409);
+    throw new SmartLockDomainError(
+      `Perangkat sudah terhubung ke kamar ${conflicting.room.code}. Lepaskan pengaitan lama terlebih dahulu.`,
+      409,
+    );
   }
 
   await prisma.$transaction(async (tx) => {
@@ -533,53 +755,98 @@ export async function assignLockToRoom(actor: SmartLockActor, lockDeviceId: stri
       select: { id: true },
     });
     if (current) {
-      await tx.lockDeviceRoom.update({ where: { id: current.id }, data: { isActive: true, unassignedAt: null } });
+      await tx.lockDeviceRoom.update({
+        where: { id: current.id },
+        data: { isActive: true, unassignedAt: null },
+      });
     } else {
-      await tx.lockDeviceRoom.create({ data: { lockDeviceId, roomId, deviceRole: "main_door" } });
+      await tx.lockDeviceRoom.create({
+        data: { lockDeviceId, roomId, deviceRole: "main_door" },
+      });
     }
-    await audit(tx, actor, "smart_lock.device.assigned", "LockDevice", lockDeviceId,
-      `Menghubungkan perangkat ${device.lockName} ke kamar ${room.code}`);
+    await audit(
+      tx,
+      actor,
+      "smart_lock.device.assigned",
+      "LockDevice",
+      lockDeviceId,
+      `Menghubungkan perangkat ${device.lockName} ke kamar ${room.code}`,
+    );
   });
 }
 
-export async function unassignLockFromRoom(actor: SmartLockActor, assignmentId: string) {
+export async function unassignLockFromRoom(
+  actor: SmartLockActor,
+  assignmentId: string,
+) {
   const assignment = await prisma.lockDeviceRoom.findFirst({
     where: {
       id: assignmentId,
       lockDevice: { account: { organizationId: actor.organizationId } },
     },
-    include: { lockDevice: { select: { lockName: true } }, room: { select: { code: true } } },
+    include: {
+      lockDevice: { select: { lockName: true } },
+      room: { select: { code: true } },
+    },
   });
-  if (!assignment) throw new SmartLockDomainError("Pengaitan perangkat tidak ditemukan.", 404);
+  if (!assignment)
+    throw new SmartLockDomainError("Pengaitan perangkat tidak ditemukan.", 404);
   await prisma.$transaction(async (tx) => {
     await tx.lockDeviceRoom.update({
       where: { id: assignment.id },
       data: { isActive: false, unassignedAt: new Date() },
     });
-    await audit(tx, actor, "smart_lock.device.unassigned", "LockDevice", assignment.lockDeviceId,
-      `Melepaskan perangkat ${assignment.lockDevice.lockName} dari kamar ${assignment.room.code}`);
+    await audit(
+      tx,
+      actor,
+      "smart_lock.device.unassigned",
+      "LockDevice",
+      assignment.lockDeviceId,
+      `Melepaskan perangkat ${assignment.lockDevice.lockName} dari kamar ${assignment.room.code}`,
+    );
   });
 }
 
 function parseDateTimeInZone(value: string, timeZone: string): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
-  if (!match) throw new SmartLockDomainError("Format tanggal dan waktu akses tidak valid.");
+  if (!match)
+    throw new SmartLockDomainError(
+      "Format tanggal dan waktu akses tidak valid.",
+    );
   const [, year, month, day, hour, minute] = match;
-  const naiveUtc = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute));
+  const naiveUtc = Date.UTC(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+  );
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
-    year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
   }).formatToParts(new Date(naiveUtc));
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const values = Object.fromEntries(
+    parts.map((part) => [part.type, part.value]),
+  );
   const representedUtc = Date.UTC(
-    Number(values.year), Number(values.month) - 1, Number(values.day),
-    Number(values.hour), Number(values.minute),
+    Number(values.year),
+    Number(values.month) - 1,
+    Number(values.day),
+    Number(values.hour),
+    Number(values.minute),
   );
   return new Date(naiveUtc - (representedUtc - naiveUtc));
 }
 
-async function getOnlineGatewayIds(lockDeviceId: string, organizationId: string) {
+async function getOnlineGatewayIds(
+  lockDeviceId: string,
+  organizationId: string,
+) {
   const device = await prisma.lockDevice.findFirst({
     where: { id: lockDeviceId, account: { organizationId } },
     include: {
@@ -590,15 +857,27 @@ async function getOnlineGatewayIds(lockDeviceId: string, organizationId: string)
       },
     },
   });
-  if (!device) throw new SmartLockDomainError("Perangkat tidak ditemukan pada organisasi aktif.", 404);
-  const gatewayIds = [...new Set(device.gatewayLinks.map((link) => link.gatewayId))].sort();
+  if (!device)
+    throw new SmartLockDomainError(
+      "Perangkat tidak ditemukan pada organisasi aktif.",
+      404,
+    );
+  const gatewayIds = [
+    ...new Set(device.gatewayLinks.map((link) => link.gatewayId)),
+  ].sort();
   if (gatewayIds.length === 0) {
-    throw new SmartLockDomainError("Lock belum terhubung ke gateway online. Sinkronkan gateway G2 dan periksa koneksi Bluetooth lock terlebih dahulu.", 409);
+    throw new SmartLockDomainError(
+      "Lock belum terhubung ke gateway online. Sinkronkan gateway G2 dan periksa koneksi Bluetooth lock terlebih dahulu.",
+      409,
+    );
   }
   return { accountId: device.account.id, gatewayIds };
 }
 
-async function lockGateways(tx: Prisma.TransactionClient, gatewayIds: string[]) {
+async function lockGateways(
+  tx: Prisma.TransactionClient,
+  gatewayIds: string[],
+) {
   for (const gatewayId of gatewayIds) {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${gatewayId}))`;
   }
@@ -626,13 +905,21 @@ export async function issueResidentPin(
       resident: { select: { fullName: true } },
       rental: {
         select: {
-          id: true, rentalCode: true, roomId: true, startDate: true, endDate: true,
+          id: true,
+          rentalCode: true,
+          roomId: true,
+          startDate: true,
+          endDate: true,
           property: { select: { settings: { select: { timezone: true } } } },
         },
       },
     },
   });
-  if (!rentalResident) throw new SmartLockDomainError("Penghuni tidak terdaftar pada sewa aktif.", 404);
+  if (!rentalResident)
+    throw new SmartLockDomainError(
+      "Penghuni tidak terdaftar pada sewa aktif.",
+      404,
+    );
 
   const roomAssignment = await prisma.lockDeviceRoom.findFirst({
     where: {
@@ -643,142 +930,228 @@ export async function issueResidentPin(
     select: { id: true },
   });
   if (!roomAssignment) {
-    throw new SmartLockDomainError("Lock belum dipetakan ke kamar yang tercantum pada sewa penghuni.", 409);
+    throw new SmartLockDomainError(
+      "Lock belum dipetakan ke kamar yang tercantum pada sewa penghuni.",
+      409,
+    );
   }
 
-  const { accountId, gatewayIds } = await getOnlineGatewayIds(input.lockDeviceId, actor.organizationId);
-  const timezone = rentalResident.rental.property.settings?.timezone || "Asia/Jakarta";
+  const { accountId, gatewayIds } = await getOnlineGatewayIds(
+    input.lockDeviceId,
+    actor.organizationId,
+  );
+  const timezone =
+    rentalResident.rental.property.settings?.timezone || "Asia/Jakarta";
   const startDay = input.validFrom.slice(0, 10);
   const endDay = input.validUntil.slice(0, 10);
-  const rentalStartDay = rentalResident.rental.startDate.toISOString().slice(0, 10);
-  const rentalEndDay = rentalResident.rental.endDate?.toISOString().slice(0, 10);
+  const rentalStartDay = rentalResident.rental.startDate
+    .toISOString()
+    .slice(0, 10);
+  const rentalEndDay = rentalResident.rental.endDate
+    ?.toISOString()
+    .slice(0, 10);
   if (startDay < rentalStartDay || (rentalEndDay && endDay > rentalEndDay)) {
-    throw new SmartLockDomainError("Masa berlaku PIN harus berada di dalam periode sewa penghuni.");
+    throw new SmartLockDomainError(
+      "Masa berlaku PIN harus berada di dalam periode sewa penghuni.",
+    );
   }
   const validFrom = parseDateTimeInZone(input.validFrom, timezone);
   const validUntil = parseDateTimeInZone(input.validUntil, timezone);
-  if (!Number.isFinite(validFrom.getTime()) || !Number.isFinite(validUntil.getTime()) || validUntil <= validFrom) {
-    throw new SmartLockDomainError("Waktu akhir PIN harus lebih besar dari waktu mulai.");
+  if (
+    !Number.isFinite(validFrom.getTime()) ||
+    !Number.isFinite(validUntil.getTime()) ||
+    validUntil <= validFrom
+  ) {
+    throw new SmartLockDomainError(
+      "Waktu akhir PIN harus lebih besar dari waktu mulai.",
+    );
   }
   if (validUntil <= new Date()) {
-    throw new SmartLockDomainError("PIN harus memiliki waktu berakhir di masa mendatang.");
+    throw new SmartLockDomainError(
+      "PIN harus memiliki waktu berakhir di masa mendatang.",
+    );
   }
 
   const existing = await prisma.accessGrant.findFirst({
-    where: { rentalResidentId: rentalResident.id, lockDeviceId: input.lockDeviceId, status: "active" },
+    where: {
+      rentalResidentId: rentalResident.id,
+      lockDeviceId: input.lockDeviceId,
+      status: "active",
+    },
     select: { id: true },
   });
-  if (existing) throw new SmartLockDomainError("Penghuni sudah memiliki akses aktif ke perangkat ini. Cabut akses lama sebelum membuat PIN baru.", 409);
+  if (existing)
+    throw new SmartLockDomainError(
+      "Penghuni sudah memiliki akses aktif ke perangkat ini. Cabut akses lama sebelum membuat PIN baru.",
+      409,
+    );
 
   const { accessToken } = await getValidAccessToken(actor, accountId);
   const pin = String(randomInt(100000, 1_000_000));
-  const credentialName = input.credentialName?.trim() ||
+  const credentialName =
+    input.credentialName?.trim() ||
     `${rentalResident.resident.fullName} · ${rentalResident.rental.rentalCode}`;
   const commandIdempotencyKey = randomUUID();
   let remotePinCreated = false;
 
   try {
-    const result = await prisma.$transaction(async (tx) => {
-      await lockGateways(tx, gatewayIds);
-      const grant = await tx.accessGrant.create({
-        data: {
-          rentalId: rentalResident.rental.id,
-          rentalResidentId: rentalResident.id,
-          residentId: rentalResident.residentId,
-          lockDeviceId: input.lockDeviceId,
-          validFrom,
-          validUntil,
-          status: "pending",
-        },
-      });
-      const command = await tx.lockCommand.create({
-        data: {
-          lockDeviceId: input.lockDeviceId,
-          accessGrantId: grant.id,
-          commandType: "create_pin",
-          idempotencyKey: commandIdempotencyKey,
-          status: "processing",
-          startedAt: new Date(),
-          payload: {
-            keyboardPwdName: credentialName,
-            keyboardPwdType: 3,
-            addType: 2,
-            validFrom: validFrom.toISOString(),
-            validUntil: validUntil.toISOString(),
+    const result = await prisma.$transaction(
+      async (tx) => {
+        await lockGateways(tx, gatewayIds);
+        const grant = await tx.accessGrant.create({
+          data: {
+            rentalId: rentalResident.rental.id,
+            rentalResidentId: rentalResident.id,
+            residentId: rentalResident.residentId,
+            lockDeviceId: input.lockDeviceId,
+            validFrom,
+            validUntil,
+            status: "pending",
           },
-        },
-      });
+        });
+        const command = await tx.lockCommand.create({
+          data: {
+            lockDeviceId: input.lockDeviceId,
+            accessGrantId: grant.id,
+            commandType: "create_pin",
+            idempotencyKey: commandIdempotencyKey,
+            status: "processing",
+            startedAt: new Date(),
+            payload: {
+              keyboardPwdName: credentialName,
+              keyboardPwdType: 3,
+              addType: 2,
+              validFrom: validFrom.toISOString(),
+              validUntil: validUntil.toISOString(),
+            },
+          },
+        });
 
-      let response: { keyboardPwdId?: number | string };
-      try {
-        response = await ttlockPost<{ keyboardPwdId?: number | string }>(
-          "/v3/keyboardPwd/add",
-          accessToken,
-          {
-            lockId: (await tx.lockDevice.findUniqueOrThrow({ where: { id: input.lockDeviceId }, select: { externalLockId: true } })).externalLockId,
-            keyboardPwd: pin,
-            keyboardPwdName: credentialName,
-            keyboardPwdType: 3,
-            startDate: validFrom.getTime(),
-            endDate: validUntil.getTime(),
-            addType: 2,
+        let response: { keyboardPwdId?: number | string };
+        try {
+          response = await ttlockPost<{ keyboardPwdId?: number | string }>(
+            "/v3/keyboardPwd/add",
+            accessToken,
+            {
+              lockId: (
+                await tx.lockDevice.findUniqueOrThrow({
+                  where: { id: input.lockDeviceId },
+                  select: { externalLockId: true },
+                })
+              ).externalLockId,
+              keyboardPwd: pin,
+              keyboardPwdName: credentialName,
+              keyboardPwdType: 3,
+              startDate: validFrom.getTime(),
+              endDate: validUntil.getTime(),
+              addType: 2,
+            },
+          );
+          remotePinCreated = true;
+          if (response.keyboardPwdId == null)
+            throw new Error("TTLock tidak mengembalikan ID PIN.");
+        } catch (error) {
+          await tx.lockCommand.update({
+            where: { id: command.id },
+            data: {
+              status: "failed",
+              executedAt: new Date(),
+              errorMessage:
+                error instanceof Error
+                  ? error.message
+                  : "TTLock command failed",
+            },
+          });
+          await audit(
+            tx,
+            actor,
+            "smart_lock.pin.create_failed",
+            "AccessGrant",
+            grant.id,
+            `Gagal membuat PIN akses untuk ${rentalResident.resident.fullName}`,
+          );
+          return {
+            error:
+              error instanceof Error
+                ? error.message
+                : "Gagal membuat PIN di TTLock.",
+          };
+        }
+
+        const credential = await tx.lockCredential.create({
+          data: {
+            accessGrantId: grant.id,
+            lockDeviceId: input.lockDeviceId,
+            credentialType: "pin",
+            externalCredentialId: String(response.keyboardPwdId),
+            credentialName,
+            validFrom,
+            validUntil,
+            status: "active",
+            lastSyncedAt: new Date(),
+            metadata: {
+              encryptedPin: encryptSecret(pin),
+              storage: "aes-256-gcm",
+            },
           },
-        );
-        remotePinCreated = true;
-        if (response.keyboardPwdId == null) throw new Error("TTLock tidak mengembalikan ID PIN.");
-      } catch (error) {
+        });
+        await tx.accessGrant.update({
+          where: { id: grant.id },
+          data: { status: "active" },
+        });
         await tx.lockCommand.update({
           where: { id: command.id },
-          data: { status: "failed", executedAt: new Date(), errorMessage: error instanceof Error ? error.message : "TTLock command failed" },
+          data: {
+            status: "success",
+            executedAt: new Date(),
+            confirmedAt: new Date(),
+            response: { keyboardPwdId: String(response.keyboardPwdId) },
+          },
         });
-        await audit(tx, actor, "smart_lock.pin.create_failed", "AccessGrant", grant.id,
-          `Gagal membuat PIN akses untuk ${rentalResident.resident.fullName}`);
-        return { error: error instanceof Error ? error.message : "Gagal membuat PIN di TTLock." };
-      }
+        await audit(
+          tx,
+          actor,
+          "smart_lock.pin.created",
+          "LockCredential",
+          credential.id,
+          `Membuat PIN akses untuk ${rentalResident.resident.fullName} pada sewa ${rentalResident.rental.rentalCode}`,
+        );
+        return { credentialId: credential.id, accessGrantId: grant.id };
+      },
+      { maxWait: 5_000, timeout: 45_000 },
+    );
 
-      const credential = await tx.lockCredential.create({
-        data: {
-          accessGrantId: grant.id,
-          lockDeviceId: input.lockDeviceId,
-          credentialType: "pin",
-          externalCredentialId: String(response.keyboardPwdId),
-          credentialName,
-          validFrom,
-          validUntil,
-          status: "active",
-          lastSyncedAt: new Date(),
-          metadata: { encryptedPin: encryptSecret(pin), storage: "aes-256-gcm" },
-        },
-      });
-      await tx.accessGrant.update({ where: { id: grant.id }, data: { status: "active" } });
-      await tx.lockCommand.update({
-        where: { id: command.id },
-        data: { status: "success", executedAt: new Date(), confirmedAt: new Date(), response: { keyboardPwdId: String(response.keyboardPwdId) } },
-      });
-      await audit(tx, actor, "smart_lock.pin.created", "LockCredential", credential.id,
-        `Membuat PIN akses untuk ${rentalResident.resident.fullName} pada sewa ${rentalResident.rental.rentalCode}`);
-      return { credentialId: credential.id, accessGrantId: grant.id };
-    }, { maxWait: 5_000, timeout: 45_000 });
-
-    if ("error" in result) throw new SmartLockDomainError(result.error, 502);
+    if ("error" in result) throw new SmartLockDomainError(JSON.stringify(result.error), 502);
     return { ...result, pin, validFrom, validUntil };
   } catch (error) {
     if (remotePinCreated) {
       try {
-        const device = await prisma.lockDevice.findUnique({ where: { id: input.lockDeviceId }, select: { externalLockId: true } });
-        if (device) await ttlockPost("/v3/keyboardPwd/deleteByCode", accessToken, {
-          lockId: device.externalLockId, keyboardPwd: pin, deleteType: 2,
+        const device = await prisma.lockDevice.findUnique({
+          where: { id: input.lockDeviceId },
+          select: { externalLockId: true },
         });
+        if (device)
+          await ttlockPost("/v3/keyboardPwd/deleteByCode", accessToken, {
+            lockId: device.externalLockId,
+            keyboardPwd: pin,
+            deleteType: 2,
+          });
       } catch {
         // Keep the original failure; a manual TTLock audit may be needed if compensation also fails.
       }
     }
     if (error instanceof SmartLockDomainError) throw error;
-    throw new SmartLockDomainError(error instanceof Error ? error.message : "Gagal menerbitkan PIN.", 502);
+    throw new SmartLockDomainError(
+      error instanceof Error ? error.message : "Gagal menerbitkan PIN.",
+      502,
+    );
   }
 }
 
-export async function revokeLockCredential(actor: SmartLockActor, credentialId: string) {
+export async function revokeLockCredential(
+  actor: SmartLockActor,
+  credentialId: string,
+) {
   const credential = await prisma.lockCredential.findFirst({
     where: {
       id: credentialId,
@@ -786,65 +1159,112 @@ export async function revokeLockCredential(actor: SmartLockActor, credentialId: 
     },
     include: {
       accessGrant: true,
-      lockDevice: { select: { id: true, externalLockId: true, accountId: true } },
+      lockDevice: {
+        select: { id: true, externalLockId: true, accountId: true },
+      },
     },
   });
-  if (!credential) throw new SmartLockDomainError("Credential tidak ditemukan.", 404);
+  if (!credential)
+    throw new SmartLockDomainError("Credential tidak ditemukan.", 404);
   if (credential.status !== "active" || credential.credentialType !== "pin") {
-    throw new SmartLockDomainError("Hanya PIN yang masih aktif yang dapat dicabut.", 409);
+    throw new SmartLockDomainError(
+      "Hanya PIN yang masih aktif yang dapat dicabut.",
+      409,
+    );
   }
-  const metadata = credential.metadata && typeof credential.metadata === "object" && !Array.isArray(credential.metadata)
-    ? credential.metadata as { encryptedPin?: string }
-    : {};
-  if (!metadata.encryptedPin) throw new SmartLockDomainError("Data PIN terenkripsi tidak ditemukan. Cabut PIN melalui aplikasi TTLock.", 409);
+  const metadata =
+    credential.metadata &&
+    typeof credential.metadata === "object" &&
+    !Array.isArray(credential.metadata)
+      ? (credential.metadata as { encryptedPin?: string })
+      : {};
+  if (!metadata.encryptedPin)
+    throw new SmartLockDomainError(
+      "Data PIN terenkripsi tidak ditemukan. Cabut PIN melalui aplikasi TTLock.",
+      409,
+    );
 
-  const { gatewayIds } = await getOnlineGatewayIds(credential.lockDeviceId, actor.organizationId);
-  const { accessToken } = await getValidAccessToken(actor, credential.lockDevice.accountId);
+  const { gatewayIds } = await getOnlineGatewayIds(
+    credential.lockDeviceId,
+    actor.organizationId,
+  );
+  const { accessToken } = await getValidAccessToken(
+    actor,
+    credential.lockDevice.accountId,
+  );
   const pin = decryptSecret(metadata.encryptedPin);
   const commandKey = randomUUID();
 
-  const result = await prisma.$transaction(async (tx) => {
-    await lockGateways(tx, gatewayIds);
-    const command = await tx.lockCommand.create({
-      data: {
-        lockDeviceId: credential.lockDeviceId,
-        accessGrantId: credential.accessGrantId,
-        commandType: "delete_pin",
-        idempotencyKey: commandKey,
-        status: "processing",
-        startedAt: new Date(),
-        payload: { credentialId: credential.id, deleteType: 2 },
-      },
-    });
-    try {
-      await ttlockPost("/v3/keyboardPwd/deleteByCode", accessToken, {
-        lockId: credential.lockDevice.externalLockId,
-        keyboardPwd: pin,
-        deleteType: 2,
+  const result = await prisma.$transaction(
+    async (tx) => {
+      await lockGateways(tx, gatewayIds);
+      const command = await tx.lockCommand.create({
+        data: {
+          lockDeviceId: credential.lockDeviceId,
+          accessGrantId: credential.accessGrantId,
+          commandType: "delete_pin",
+          idempotencyKey: commandKey,
+          status: "processing",
+          startedAt: new Date(),
+          payload: { credentialId: credential.id, deleteType: 2 },
+        },
       });
-      await tx.lockCredential.update({
-        where: { id: credential.id },
-        data: { status: "revoked", lastSyncedAt: new Date(), metadata: { revokedAt: new Date().toISOString() } },
-      });
-      await tx.accessGrant.update({
-        where: { id: credential.accessGrantId },
-        data: { status: "revoked", revokedAt: new Date() },
-      });
-      await tx.lockCommand.update({
-        where: { id: command.id },
-        data: { status: "success", executedAt: new Date(), confirmedAt: new Date() },
-      });
-      await audit(tx, actor, "smart_lock.pin.revoked", "LockCredential", credential.id,
-        `Mencabut PIN akses ${credential.credentialName ?? credential.id}`);
-      return { ok: true as const };
-    } catch (error) {
-      await tx.lockCommand.update({
-        where: { id: command.id },
-        data: { status: "failed", executedAt: new Date(), errorMessage: error instanceof Error ? error.message : "TTLock command failed" },
-      });
-      return { ok: false as const, error: error instanceof Error ? error.message : "Gagal mencabut PIN di TTLock." };
-    }
-  }, { maxWait: 5_000, timeout: 45_000 });
+      try {
+        await ttlockPost("/v3/keyboardPwd/deleteByCode", accessToken, {
+          lockId: credential.lockDevice.externalLockId,
+          keyboardPwd: pin,
+          deleteType: 2,
+        });
+        await tx.lockCredential.update({
+          where: { id: credential.id },
+          data: {
+            status: "revoked",
+            lastSyncedAt: new Date(),
+            metadata: { revokedAt: new Date().toISOString() },
+          },
+        });
+        await tx.accessGrant.update({
+          where: { id: credential.accessGrantId },
+          data: { status: "revoked", revokedAt: new Date() },
+        });
+        await tx.lockCommand.update({
+          where: { id: command.id },
+          data: {
+            status: "success",
+            executedAt: new Date(),
+            confirmedAt: new Date(),
+          },
+        });
+        await audit(
+          tx,
+          actor,
+          "smart_lock.pin.revoked",
+          "LockCredential",
+          credential.id,
+          `Mencabut PIN akses ${credential.credentialName ?? credential.id}`,
+        );
+        return { ok: true as const };
+      } catch (error) {
+        await tx.lockCommand.update({
+          where: { id: command.id },
+          data: {
+            status: "failed",
+            executedAt: new Date(),
+            errorMessage:
+              error instanceof Error ? error.message : "TTLock command failed",
+          },
+        });
+        return {
+          ok: false as const,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Gagal mencabut PIN di TTLock.",
+        };
+      }
+    },
+    { maxWait: 5_000, timeout: 45_000 },
+  );
 
   if (!result.ok) throw new SmartLockDomainError(result.error, 502);
 }
