@@ -14,7 +14,10 @@ export default [
     route("pembayaran", "routes/pembayaran.tsx"),
     route("laporan", "routes/placeholder.tsx", { id: "laporan" }),
     route("pengaturan", "routes/placeholder.tsx", { id: "pengaturan" }),
-    route("pengaturan/pengguna", "routes/users.tsx"),
+    route("pengaturan/pengguna", "routes/users/users._index.tsx"),
+    route("pengaturan/pengguna/baru", "routes/users/users.new.tsx"),
+    route("pengaturan/pengguna/:userId", "routes/users/$user-id.tsx"),
+    route("pengaturan/pengguna/:userId/edit", "routes/users/$user-id.edit.tsx"),
     route("pengaturan/role", "routes/roles.tsx"),
     route("komponen", "routes/komponen.tsx"),
 
