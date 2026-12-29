@@ -107,6 +107,15 @@ function StatusPill({ value }: { value: string }) {
     unknown: "bg-amber-50 text-amber-700 ring-amber-600/20",
     inactive: "bg-slate-100 text-slate-500 ring-slate-500/20",
     maintenance: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    revoked: "bg-slate-100 text-slate-600 ring-slate-500/20",
+    expired: "bg-slate-100 text-slate-600 ring-slate-500/20",
+    failed: "bg-rose-50 text-rose-700 ring-rose-600/20",
+    pending: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    suspended: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    queued: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    processing: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    accepted: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    success: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   };
   return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${styles[value] ?? styles.unknown}`}>{value}</span>;
 }
@@ -234,6 +243,7 @@ function DeviceList({ dashboard, canManage, busy }: { dashboard: Dashboard; canM
 }
 
 function AccessPanel({ dashboard, canManage, busy }: { dashboard: Dashboard; canManage: boolean; busy: boolean }) {
+  const pinReadyDevices = dashboard.devices.filter((device) => device.gateways.some((gateway) => gateway.onlineStatus === "online"));
   return (
     <div className="space-y-5">
       {canManage && (
@@ -242,13 +252,13 @@ function AccessPanel({ dashboard, canManage, busy }: { dashboard: Dashboard; can
             <span className="rounded-xl bg-indigo-50 p-3 text-indigo-600"><KeyRound size={21} /></span>
             <div><h2 className="font-semibold text-slate-900">Terbitkan PIN penghuni</h2><p className="mt-1 text-sm text-slate-500">PIN custom 6 digit dengan masa berlaku yang dibatasi oleh periode sewa aktif. Lock harus terhubung ke gateway online.</p></div>
           </div>
-          {dashboard.devices.length === 0 || dashboard.activeRentalResidents.length === 0 ? (
-            <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Diperlukan perangkat tersinkron dan penghuni dengan sewa aktif sebelum PIN dapat diterbitkan.</p>
+          {pinReadyDevices.length === 0 || dashboard.activeRentalResidents.length === 0 ? (
+            <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Diperlukan lock yang terhubung ke gateway online dan penghuni dengan sewa aktif sebelum PIN dapat diterbitkan.</p>
           ) : (
             <Form method="post" className="mt-5 grid gap-4 md:grid-cols-2">
               <input type="hidden" name="intent" value="issue-pin" />
               <label className="grid gap-1.5 text-sm font-medium text-slate-700">Perangkat lock
-                <select name="lockDeviceId" required defaultValue="" className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"><option value="" disabled>Pilih perangkat</option>{dashboard.devices.map((device) => <option key={device.id} value={device.id}>{device.lockName}{device.rooms[0] ? ` · ${device.rooms[0].roomCode}` : " · Belum dipetakan"}</option>)}</select>
+                <select name="lockDeviceId" required defaultValue="" className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"><option value="" disabled>Pilih perangkat</option>{pinReadyDevices.map((device) => <option key={device.id} value={device.id}>{device.lockName}{device.rooms[0] ? ` · ${device.rooms[0].roomCode}` : " · Belum dipetakan"}</option>)}</select>
               </label>
               <label className="grid gap-1.5 text-sm font-medium text-slate-700">Penghuni / sewa aktif
                 <select name="rentalResidentId" required defaultValue="" className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"><option value="" disabled>Pilih penghuni</option>{dashboard.activeRentalResidents.map((resident) => <option key={resident.id} value={resident.id}>{resident.residentName} · {resident.rentalCode} · {resident.roomCode}</option>)}</select>
@@ -295,7 +305,7 @@ function ActivityList({ dashboard }: { dashboard: Dashboard }) {
 
 export default function SmartLockIndexRoute() {
   const { dashboard, tab, canManage } = useLoaderData<typeof loader>();
-  const result = useActionData<typeof action>();
+  const result = useActionData<typeof action>() as { ok?: boolean; message?: string; pin?: string } | undefined;
   const busy = useNavigation().state !== "idle";
   return (
     <div className="space-y-6">
@@ -305,7 +315,7 @@ export default function SmartLockIndexRoute() {
       </div>
 
       {result?.message && <div className={`flex items-start gap-2 rounded-xl border p-3 text-sm ${result.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-800"}`}>{result.ok ? <CheckCircle2 size={18} /> : <CircleAlert size={18} />}<p>{result.message}</p></div>}
-      {result && "pin" in result && result.pin && <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5"><p className="text-sm font-semibold text-emerald-800">PIN berhasil diterbitkan — salin sekarang</p><p className="mt-2 font-mono text-3xl font-bold tracking-[0.35em] text-emerald-950">{result.pin}</p><p className="mt-2 text-xs text-emerald-800">Demi keamanan, PIN hanya ditampilkan pada hasil penerbitan ini dan disimpan terenkripsi untuk proses pencabutan.</p></section>}
+      {result?.pin && <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5"><p className="text-sm font-semibold text-emerald-800">PIN berhasil diterbitkan — salin sekarang</p><p className="mt-2 font-mono text-3xl font-bold tracking-[0.35em] text-emerald-950">{result.pin}</p><p className="mt-2 text-xs text-emerald-800">Demi keamanan, PIN hanya ditampilkan pada hasil penerbitan ini dan disimpan terenkripsi untuk proses pencabutan.</p></section>}
 
       <AccountPanel dashboard={dashboard} canManage={canManage} busy={busy} />
 
