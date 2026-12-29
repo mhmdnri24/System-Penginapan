@@ -2,13 +2,14 @@ import { z } from "zod";
 
 const money = z.coerce.number().finite().min(0, "Nominal tidak boleh negatif").max(9_999_999_999_999);
 const uuid = z.string().uuid("Data pilihan tidak valid");
+const optionalMoney = z.preprocess((value) => value === "" || value === null ? undefined : value, money.optional());
 
 export const utilityConfigSchema = z.object({
   roomId: uuid,
   utilityType: z.enum(["electricity", "water"]),
   billingType: z.enum(["included", "fixed", "metered"]),
-  fixedAmount: money.optional(),
-  unitPrice: money.optional(),
+  fixedAmount: optionalMoney,
+  unitPrice: optionalMoney,
   effectiveFrom: z.string().min(1).transform((v) => new Date(v)),
   effectiveUntil: z.string().optional().transform((v) => v ? new Date(v) : null),
   isActive: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
