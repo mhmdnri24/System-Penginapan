@@ -25,6 +25,9 @@ export default [
     route("properti/baru", "routes/properties/properties.new.tsx", {
       id: "properti-new",
     }),
+    route("properti/gedung", "routes/property-structure/buildings.tsx", { id: "property-buildings" }),
+    route("properti/lantai", "routes/property-structure/floors.tsx", { id: "property-floors" }),
+    route("properti/tipe-kamar", "routes/property-structure/room-types.tsx", { id: "property-room-types" }),
     route("properties/:propertyId", "routes/properties/$property-id.tsx", {
       id: "properti-detail",
     }),
