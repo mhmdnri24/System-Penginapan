@@ -5,7 +5,7 @@ export const PERMISSION_DEFINITIONS = [
   ["properties.create", "properties", "Tambah Properti"],
   ["properties.update", "properties", "Ubah Properti"],
   ["properties.delete", "properties", "Hapus Properti"],
-  ["rooms.view", "rooms", "Lihat Kamar"],
+  ["buildings.view", "buildings", "Lihat Gedung"],\n  ["buildings.create", "buildings", "Tambah Gedung"],\n  ["buildings.update", "buildings", "Ubah Gedung"],\n  ["buildings.delete", "buildings", "Hapus Gedung"],\n  ["floors.view", "floors", "Lihat Lantai"],\n  ["floors.create", "floors", "Tambah Lantai"],\n  ["floors.update", "floors", "Ubah Lantai"],\n  ["floors.delete", "floors", "Hapus Lantai"],\n  ["room_types.view", "room_types", "Lihat Tipe Kamar"],\n  ["room_types.create", "room_types", "Tambah Tipe Kamar"],\n  ["room_types.update", "room_types", "Ubah Tipe Kamar"],\n  ["room_types.delete", "room_types", "Hapus Tipe Kamar"],\n  ["rooms.view", "rooms", "Lihat Kamar"],
   ["rooms.create", "rooms", "Tambah Kamar"],
   ["rooms.update", "rooms", "Ubah Kamar"],
   ["rooms.delete", "rooms", "Hapus Kamar"],
