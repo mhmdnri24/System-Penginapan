@@ -8,10 +8,7 @@ import { requireUser } from "../lib/auth.server";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireUser(request);
-
-  return {
-    auth,
-  };
+  return { auth };
 }
 
 export default function AdminLayout() {
@@ -20,17 +17,16 @@ export default function AdminLayout() {
   return (
     <ToastProvider>
       <PageLoader />
-
-      <div className="min-h-screen flex flex-col">
+      <div className="flex min-h-screen flex-col">
         <Navbar auth={auth} />
-
-        <main className="flex-1 w-full max-w-360 mx-auto px-3 md:px-6 py-3 space-y-4">
-          <Breadcrumb />
+        <main className="mx-auto w-full max-w-[1540px] flex-1 px-4 pb-10 pt-5 sm:px-6 lg:px-8">
+          <div className="mb-5">
+            <Breadcrumb />
+          </div>
           <Outlet />
         </main>
-
-        <footer className="text-center text-xs text-stone-500 pb-6">
-          © 2026 Admin Penginapan · UI Design System v2.1
+        <footer className="border-t border-slate-200/70 px-4 py-5 text-center text-xs font-medium text-slate-500">
+          © 2026 Admin Penginapan <span className="mx-1.5 text-slate-300">·</span> UI Design System v2.2
         </footer>
       </div>
     </ToastProvider>
