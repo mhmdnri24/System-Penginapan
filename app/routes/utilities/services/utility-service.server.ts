@@ -24,12 +24,45 @@ export async function getUtilityDashboard(actor: UtilityActorContext) {
     }),
     prisma.roomUtilityConfig.findMany({
       where: { room: roomScope(actor.organizationId) },
-      include: { room: { select: { code: true, floor: { select: { building: { select: { name: true, property: { select: { name: true } } } } } } } },
+      include: {
+        room: {
+          select: {
+            code: true,
+            floor: {
+              select: {
+                building: {
+                  select: {
+                    name: true,
+                    property: { select: { name: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
       orderBy: [{ isActive: "desc" }, { effectiveFrom: "desc" }],
     }),
     prisma.utilityMeter.findMany({
       where: { room: roomScope(actor.organizationId) },
-      include: { room: { select: { code: true, floor: { select: { building: { select: { name: true, property: { select: { name: true } } } } } } }, _count: { select: { readings: true } } },
+      include: {
+        room: {
+          select: {
+            code: true,
+            floor: {
+              select: {
+                building: {
+                  select: {
+                    name: true,
+                    property: { select: { name: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+        _count: { select: { readings: true } },
+      },
       orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
     }),
     prisma.utilityReading.findMany({
