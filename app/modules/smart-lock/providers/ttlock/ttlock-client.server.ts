@@ -110,6 +110,20 @@ export async function refreshTTLockToken(refreshToken: string): Promise<TokenRes
   });
 }
 
+export async function ttlockPost<T>(
+  path: string,
+  accessToken: string,
+  params: Record<string, string | number> = {},
+): Promise<T> {
+  const { clientId } = config();
+  return postForm<T>(path, {
+    clientId,
+    accessToken,
+    date: String(Date.now()),
+    ...Object.fromEntries(Object.entries(params).map(([key, value]) => [key, String(value)])),
+  });
+}
+
 export async function ttlockGet<T>(
   path: string,
   accessToken: string,
