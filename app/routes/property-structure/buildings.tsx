@@ -6,7 +6,7 @@ const kind = "buildings" as const;
 export async function loader({ request }: { request: Request }) {
  const auth = await requirePermission(request, "buildings.view"); const url = new URL(request.url);
  const [items, options] = await Promise.all([listStructures(kind, auth.organization.id, url.searchParams.get("search") ?? ""), getStructureOptions(auth.organization.id)]);
- return { items, options, search: url.searchParams.get("search") ?? "", canManage: auth.permissions.includes("buildings.create") || auth.permissions.includes("buildings.update") || auth.permissions.includes("buildings.delete") };
+ return { items, options, search: url.searchParams.get("search") ?? "", canCreate: auth.permissions.includes("buildings.create"), canUpdate: auth.permissions.includes("buildings.update"), canDelete: auth.permissions.includes("buildings.delete") };
 }
 export async function action({ request }: { request: Request }) {
  const form = await request.formData(); const intent = String(form.get("_intent")); const auth = await requirePermission(request, intent === "delete" ? "buildings.delete" : intent === "update" ? "buildings.update" : "buildings.create");
