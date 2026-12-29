@@ -4,7 +4,7 @@ export default [
   layout("routes/admin-layout.tsx", [
     index("routes/dashboard.tsx"),
     route("reservasi", "routes/placeholder.tsx", { id: "reservasi" }),
-    route("kamar", "routes/placeholder.tsx", { id: "kamar" }),
+    
     route("tamu", "routes/placeholder.tsx", { id: "tamu" }),
     route("pembayaran", "routes/pembayaran.tsx"),
     route("laporan", "routes/placeholder.tsx", { id: "laporan" }),
@@ -24,6 +24,11 @@ export default [
     route("smart-lock", "routes/placeholder.tsx", { id: "smart-lock" }),
     route("pengaturan/billing", "routes/placeholder.tsx", { id: "billing-settings" }),
     route("pengaturan/integrasi", "routes/placeholder.tsx", { id: "payment-integrations" }),
+
+    route("kamar", "routes/rooms/rooms._index.tsx", { id: "kamar-index" }),
+route("kamar/baru", "routes/rooms/rooms.new.tsx", { id: "kamar-new" }),
+route("kamar/:roomId", "routes/rooms/$room-id.tsx", { id: "kamar-detail" }),
+route("kamar/:roomId/edit", "routes/rooms/$room-id.edit.tsx", { id: "kamar-edit" }),
   ]),
 
   route("login", "routes/auth/login.tsx"),
