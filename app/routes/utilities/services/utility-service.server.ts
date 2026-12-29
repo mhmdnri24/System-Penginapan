@@ -141,6 +141,12 @@ export async function setUtilityConfigStatus(actor: UtilityActorContext, id: str
   const config = await prisma.roomUtilityConfig.findFirst({ where: { id, room: roomScope(actor.organizationId) } });
   if (!config) throw new UtilityDomainError("Konfigurasi tarif tidak ditemukan.", 404);
   await prisma.$transaction(async (tx) => {
+    if (isActive) {
+      await tx.roomUtilityConfig.updateMany({
+        where: { roomId: config.roomId, utilityType: config.utilityType, isActive: true, NOT: { id } },
+        data: { isActive: false, effectiveUntil: config.effectiveFrom },
+      });
+    }
     await tx.roomUtilityConfig.update({ where: { id }, data: { isActive } });
     await log(tx, actor, "utility.config.status_changed", "RoomUtilityConfig", id, `Status konfigurasi ${config.utilityType} diubah menjadi ${isActive ? "aktif" : "nonaktif"}`);
   });
