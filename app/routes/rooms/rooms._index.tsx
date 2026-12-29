@@ -1,4 +1,9 @@
-import { redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+import {
+  redirect,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+} from "react-router";
 import { requirePermission } from "../../lib/auth.server";
 import { roomActor, roomErrorResponse } from "../../lib/room/room-helpers";
 import { RoomList } from "./components/room-list";
@@ -13,10 +18,15 @@ export async function loader({ request }: { request: Request }) {
     status: p.get("status") ?? "all",
     sortBy: p.get("sortBy") ?? "createdAt",
     sortDir: p.get("sortDir") ?? "desc",
-    pageSize: String([8, 16, 32].find((n) => n === Number(p.get("pageSize"))) ?? 8),
+    pageSize: String(
+      [8, 16, 32].find((n) => n === Number(p.get("pageSize"))) ?? 8,
+    ),
   };
 
-  const result = await listRooms(roomActor(request, auth), { ...filters, page: p.get("page") ?? 1 });
+  const result = await listRooms(roomActor(request, auth), {
+    ...filters,
+    page: p.get("page") ?? 1,
+  });
   if (result.page > result.totalPages) {
     p.set("page", String(result.totalPages));
     throw redirect(`/kamar${url.search}`);
@@ -36,7 +46,11 @@ export async function action({ request }: { request: Request }) {
   const form = await request.formData();
   try {
     const status = form.get("nextStatus") === "active" ? "active" : "inactive";
-    await setRoomStatus(roomActor(request, auth), String(form.get("roomId")), status);
+    await setRoomStatus(
+      roomActor(request, auth),
+      String(form.get("roomId")),
+      status,
+    );
     return { ok: true, message: "Status kamar berhasil diubah." };
   } catch (err) {
     return roomErrorResponse(err);
