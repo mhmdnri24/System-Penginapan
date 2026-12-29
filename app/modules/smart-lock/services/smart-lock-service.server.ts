@@ -603,13 +603,25 @@ export async function issueResidentPin(
       resident: { select: { fullName: true } },
       rental: {
         select: {
-          id: true, rentalCode: true, startDate: true, endDate: true,
+          id: true, rentalCode: true, roomId: true, startDate: true, endDate: true,
           property: { select: { settings: { select: { timezone: true } } } },
         },
       },
     },
   });
   if (!rentalResident) throw new SmartLockDomainError("Penghuni tidak terdaftar pada sewa aktif.", 404);
+
+  const roomAssignment = await prisma.lockDeviceRoom.findFirst({
+    where: {
+      lockDeviceId: input.lockDeviceId,
+      roomId: rentalResident.rental.roomId,
+      isActive: true,
+    },
+    select: { id: true },
+  });
+  if (!roomAssignment) {
+    throw new SmartLockDomainError("Lock belum dipetakan ke kamar yang tercantum pada sewa penghuni.", 409);
+  }
 
   const { accountId, gatewayIds } = await getOnlineGatewayIds(input.lockDeviceId, actor.organizationId);
   const timezone = rentalResident.rental.property.settings?.timezone || "Asia/Jakarta";
@@ -624,6 +636,9 @@ export async function issueResidentPin(
   const validUntil = parseDateTimeInZone(input.validUntil, timezone);
   if (!Number.isFinite(validFrom.getTime()) || !Number.isFinite(validUntil.getTime()) || validUntil <= validFrom) {
     throw new SmartLockDomainError("Waktu akhir PIN harus lebih besar dari waktu mulai.");
+  }
+  if (validUntil <= new Date()) {
+    throw new SmartLockDomainError("PIN harus memiliki waktu berakhir di masa mendatang.");
   }
 
   const existing = await prisma.accessGrant.findFirst({
