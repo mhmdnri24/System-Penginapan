@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { Prisma } from "../../../generated/prisma/client";
-import { prisma } from "../../../lib/db.server";
+import { Prisma } from "../../../../generated/prisma/client";
+import { prisma } from "../../../../lib/db.server";
 
 type TTLockRecord = {
   recordType?: number | string;
