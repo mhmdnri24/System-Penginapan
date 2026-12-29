@@ -57,7 +57,7 @@ TTLock's documented lock-record callback payload does not include a signature fi
 - The API uses `keyboardPwd/add` with `addType=2`, which requires a Wi-Fi lock or a lock connected to a gateway.
 - PINs are shown once after successful issuance. The value is stored only in encrypted form so the server can revoke it later; it is never stored as plaintext.
 - Revocation uses TTLock's `keyboardPwd/deleteByCode` API through the gateway.
-- Commands are recorded in `lock_commands` and serialized by PostgreSQL advisory locks for the involved gateways.
+- Commands are recorded in `lock_commands` and serialized by PostgreSQL advisory locks for the involved gateways. In this implementation, PIN add/revoke requests are processed synchronously by the server request; a separate background worker has not yet been introduced.
 
 ## Verification checklist
 
@@ -73,3 +73,9 @@ TTLock's documented lock-record callback payload does not include a signature fi
 10. Configure the callback URL and confirm lock activity appears in the **Aktivitas** tab.
 
 Remote API acceptance is not proof that the physical door opened. Use TTLock lock records and an on-site test to confirm physical behavior.
+
+## Current implementation boundary
+
+The current Smart Lock module implements account connection, cloud inventory sync, gateway/room mapping, rental-bound custom PIN issue/revoke, and lock-record callbacks.
+
+Remote unlock/lock, eKey/card credentials, and automatic early-checkout revocation are not enabled yet. PINs expire at the configured TTLock end time; the application marks elapsed credentials as expired when the Smart Lock dashboard is loaded. Early checkout still requires an operator to revoke the PIN from the **Akses & PIN** tab until the rental lifecycle hook is implemented.
