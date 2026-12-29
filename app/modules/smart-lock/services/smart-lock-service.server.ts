@@ -51,6 +51,29 @@ function audit(
 }
 
 export async function getSmartLockDashboard(actor: SmartLockActor) {
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.lockCredential.updateMany({
+      where: {
+        status: "active",
+        validUntil: { lte: now },
+        lockDevice: { account: { organizationId: actor.organizationId } },
+      },
+      data: {
+        status: "expired",
+        metadata: { expiredAt: now.toISOString() },
+      },
+    }),
+    prisma.accessGrant.updateMany({
+      where: {
+        status: "active",
+        validUntil: { lte: now },
+        rental: { organizationId: actor.organizationId },
+        lockDevice: { account: { organizationId: actor.organizationId } },
+      },
+      data: { status: "expired" },
+    }),
+  ]);
   const [accounts, devices, gateways, rooms, recentEvents, recentCommands, activeRentalResidents, accessGrants] = await Promise.all([
     prisma.lockAccount.findMany({
       where: { organizationId: actor.organizationId, provider: { code: "TTLOCK" } },
