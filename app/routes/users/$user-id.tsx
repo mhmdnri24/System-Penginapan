@@ -52,7 +52,7 @@ export default function UserDetailRoute() {
       <PageHeader
         title={member.user.name}
         description="Detail akun dan keanggotaan pada organisasi aktif."
-        actions={<Link to={"/pengaturan/pengguna/" + member.id + "/edit"} className="btn-primary inline-flex h-11 items-center rounded-full px-6 text-sm font-semibold">Edit profil</Link>}
+        actions={(canManage || member.id === currentMemberId) ? <Link to={"/pengaturan/pengguna/" + member.id + "/edit"} className="btn-primary inline-flex h-11 items-center rounded-full px-6 text-sm font-semibold">Edit profil</Link> : undefined}
       />
       {message?.message && <Alert tone={message.ok ? "success" : "danger"} title={message.message} />}
       <Card>
