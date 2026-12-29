@@ -1,5 +1,5 @@
 import { Form, Link, data, useActionData, useLoaderData, useNavigation } from "react-router";
-import { Activity, Battery, Cable, CheckCircle2, CircleAlert, Cloud, DoorClosed, KeyRound, LockKeyhole, RefreshCw, Router, ShieldCheck, Unplug, Wifi, WifiOff } from "lucide-react";
+import { Activity, Battery, CheckCircle2, CircleAlert, Cloud, DoorClosed, KeyRound, LockKeyhole, RefreshCw, Router, ShieldCheck, Wifi, type LucideIcon } from "lucide-react";
 import { requirePermission } from "../../lib/auth.server";
 import {
   assignLockToRoom,
@@ -90,7 +90,7 @@ function StatusPill({ value }: { value: string }) {
   return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${styles[value] ?? styles.unknown}`}>{value}</span>;
 }
 
-function Stat({ label, value, hint, icon: Icon }: { label: string; value: number; hint: string; icon: typeof LockKeyhole }) {
+function Stat({ label, value, hint, icon: Icon }: { label: string; value: number; hint: string; icon: LucideIcon }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between">
