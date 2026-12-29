@@ -53,8 +53,8 @@ export async function listStructures(kind: StructureKind, organizationId: string
       : { id: r.id, primary: r.name, name: r.name, parent: r.property.name, parentId: r.property.id, detail: `${r._count.rooms} kamar`, editValues: { propertyId: r.propertyId, name: r.name, description: r.description || "" }, fields: [{ label: "Nama", value: r.name }, { label: "Properti", value: r.property.name }, { label: "Deskripsi", value: r.description || "—" }, { label: "Jumlah kamar", value: String(r._count.rooms) }] });
 }
 export async function saveStructure(kind: StructureKind, organizationId: string, userId: string, raw: unknown, id?: string, requestMeta?: { ipAddress?: string; userAgent?: string }) {
-  let input: ReturnType<(typeof schemas)[StructureKind]["parse"]>;
-  try { input = schemas[kind].parse(raw) as typeof input; }
+  let input: Record<string, unknown>;
+  try { input = schemas[kind].parse(raw) as Record<string, unknown>; }
   catch (error) { if (error instanceof z.ZodError) throw new StructureError(error.issues[0]?.message ?? "Data tidak valid.", 400); throw error; }
   if (id && !(await db[modelName(kind)].findFirst({ where: whereFor(kind, organizationId, id), select: { id: true } }))) throw new StructureError("Data tidak ditemukan.", 404);
   if (kind === "floors") {
