@@ -686,8 +686,9 @@ export async function issueResidentPin(
         },
       });
 
+      let response: { keyboardPwdId?: number | string };
       try {
-        const response = await ttlockPost<{ keyboardPwdId?: number | string }>(
+        response = await ttlockPost<{ keyboardPwdId?: number | string }>(
           "/v3/keyboardPwd/add",
           accessToken,
           {
@@ -700,30 +701,8 @@ export async function issueResidentPin(
             addType: 2,
           },
         );
-        if (response.keyboardPwdId == null) throw new Error("TTLock tidak mengembalikan ID PIN.");
         remotePinCreated = true;
-        const credential = await tx.lockCredential.create({
-          data: {
-            accessGrantId: grant.id,
-            lockDeviceId: input.lockDeviceId,
-            credentialType: "pin",
-            externalCredentialId: String(response.keyboardPwdId),
-            credentialName,
-            validFrom,
-            validUntil,
-            status: "active",
-            lastSyncedAt: new Date(),
-            metadata: { encryptedPin: encryptSecret(pin), storage: "aes-256-gcm" },
-          },
-        });
-        await tx.accessGrant.update({ where: { id: grant.id }, data: { status: "active" } });
-        await tx.lockCommand.update({
-          where: { id: command.id },
-          data: { status: "success", executedAt: new Date(), confirmedAt: new Date(), response: { keyboardPwdId: String(response.keyboardPwdId) } },
-        });
-        await audit(tx, actor, "smart_lock.pin.created", "LockCredential", credential.id,
-          `Membuat PIN akses untuk ${rentalResident.resident.fullName} pada sewa ${rentalResident.rental.rentalCode}`);
-        return { credentialId: credential.id, accessGrantId: grant.id };
+        if (response.keyboardPwdId == null) throw new Error("TTLock tidak mengembalikan ID PIN.");
       } catch (error) {
         await tx.lockCommand.update({
           where: { id: command.id },
@@ -733,6 +712,29 @@ export async function issueResidentPin(
           `Gagal membuat PIN akses untuk ${rentalResident.resident.fullName}`);
         return { error: error instanceof Error ? error.message : "Gagal membuat PIN di TTLock." };
       }
+
+      const credential = await tx.lockCredential.create({
+        data: {
+          accessGrantId: grant.id,
+          lockDeviceId: input.lockDeviceId,
+          credentialType: "pin",
+          externalCredentialId: String(response.keyboardPwdId),
+          credentialName,
+          validFrom,
+          validUntil,
+          status: "active",
+          lastSyncedAt: new Date(),
+          metadata: { encryptedPin: encryptSecret(pin), storage: "aes-256-gcm" },
+        },
+      });
+      await tx.accessGrant.update({ where: { id: grant.id }, data: { status: "active" } });
+      await tx.lockCommand.update({
+        where: { id: command.id },
+        data: { status: "success", executedAt: new Date(), confirmedAt: new Date(), response: { keyboardPwdId: String(response.keyboardPwdId) } },
+      });
+      await audit(tx, actor, "smart_lock.pin.created", "LockCredential", credential.id,
+        `Membuat PIN akses untuk ${rentalResident.resident.fullName} pada sewa ${rentalResident.rental.rentalCode}`);
+      return { credentialId: credential.id, accessGrantId: grant.id };
     }, { maxWait: 5_000, timeout: 45_000 });
 
     if ("error" in result) throw new SmartLockDomainError(result.error, 502);
