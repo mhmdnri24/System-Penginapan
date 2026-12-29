@@ -10,6 +10,10 @@ export default [
     index("routes/dashboard.tsx"),
     route("reservasi", "routes/placeholder.tsx", { id: "reservasi" }),
 
+    route("pengaturan/pengguna", "routes/users/users._index.tsx"),
+    route("pengaturan/pengguna/baru", "routes/users/users.new.tsx"),
+    route("pengaturan/pengguna/:userId", "routes/users/$user-id.tsx"),
+    route("pengaturan/pengguna/:userId/edit", "routes/users/$user-id.edit.tsx"),
      
     route("pembayaran", "routes/pembayaran.tsx"),
     route("laporan", "routes/placeholder.tsx", { id: "laporan" }),

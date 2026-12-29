@@ -33,24 +33,164 @@ export async function getStructureOptions(organizationId: string) {
   ]);
   return { properties, buildings: buildings.map(b => ({ id: b.id, label: `${b.property.name} · ${b.code} — ${b.name}`, propertyId: b.propertyId })) };
 }
-export async function listStructures(kind: StructureKind, organizationId: string, search = "") {
-  const contains = { contains: search, mode: "insensitive" as const };
-  const where: any = { ...scope(kind, organizationId) };
-  if (search) {
+export type StructureFilters = {
+  search: string;
+  usage: "all" | "used" | "empty";
+  sortBy: "name" | "code" | "createdAt";
+  sortDir: "asc" | "desc";
+  page: number;
+  pageSize: number;
+};
+
+export type StructureItem = {
+  id: string;
+  primary: string;
+  name: string;
+  subtitle: string;
+  parent: string;
+  parentId: string;
+  detail: string;
+  childCount: number;
+  createdAt: string;
+  editValues: Record<string, string | number>;
+};
+
+export type StructureListResult = {
+  items: StructureItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  statistics: {
+    totalItems: number;
+    usedItems: number;
+    emptyItems: number;
+    totalChildren: number;
+    parentCount: number;
+  };
+};
+
+const listQuerySchema = z.object({
+  search: z.string().trim().default(""),
+  usage: z.enum(["all", "used", "empty"]).default("all"),
+  sortBy: z.enum(["name", "code", "createdAt"]).default("createdAt"),
+  sortDir: z.enum(["asc", "desc"]).default("desc"),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().refine(v => [8, 16, 32].includes(v), { message: "Invalid pageSize" }).catch(8),
+});
+
+export async function listStructures(
+  kind: StructureKind,
+  organizationId: string,
+  rawQuery: unknown = {},
+): Promise<StructureListResult> {
+  const query = listQuerySchema.parse(typeof rawQuery === "string" ? { search: rawQuery } : rawQuery);
+  const contains = { contains: query.search, mode: "insensitive" as const };
+  const baseWhere: any = { ...scope(kind, organizationId) };
+  const childRelation = kind === "buildings" ? "floors" : "rooms";
+  const where: any = { ...baseWhere };
+
+  if (query.usage === "used") where[childRelation] = { some: {} };
+  if (query.usage === "empty") where[childRelation] = { none: {} };
+
+  if (query.search) {
     if (kind === "buildings") where.OR = [{ code: contains }, { name: contains }, { property: { name: contains } }];
     if (kind === "floors") where.OR = [{ name: contains }, { building: { name: contains } }, { building: { code: contains } }];
     if (kind === "room-types") where.OR = [{ name: contains }, { description: contains }, { property: { name: contains } }];
   }
-  const rows = kind === "buildings"
-    ? await db.building.findMany({ where, include: { property: { select: { id: true, code: true, name: true } }, _count: { select: { floors: true } } }, orderBy: [{ property: { name: "asc" } }, { name: "asc" }] })
-    : kind === "floors"
-      ? await db.floor.findMany({ where, include: { building: { include: { property: { select: { id: true, code: true, name: true } }, _count: { select: { floors: true } } } }, _count: { select: { rooms: true } } }, orderBy: [{ building: { name: "asc" } }, { floorNumber: "asc" }] })
-      : await db.roomType.findMany({ where, include: { property: { select: { id: true, code: true, name: true } }, _count: { select: { rooms: true } } }, orderBy: [{ property: { name: "asc" } }, { name: "asc" }] });
-  return rows.map((r: any) => kind === "buildings"
-    ? { id: r.id, primary: r.code, name: r.name, parent: r.property.name, parentId: r.property.id, detail: `${r._count.floors} lantai`, editValues: { propertyId: r.propertyId, code: r.code, name: r.name }, fields: [{ label: "Kode", value: r.code }, { label: "Properti", value: r.property.name }, { label: "Jumlah lantai", value: String(r._count.floors) }] }
-    : kind === "floors"
-      ? { id: r.id, primary: String(r.floorNumber), name: r.name || `Lantai ${r.floorNumber}`, parent: r.building.property.name + " · " + r.building.name, parentId: r.building.id, detail: `${r._count.rooms} kamar`, editValues: { buildingId: r.buildingId, floorNumber: r.floorNumber, name: r.name || "" }, fields: [{ label: "Nomor lantai", value: String(r.floorNumber) }, { label: "Gedung", value: r.building.name }, { label: "Properti", value: r.building.property.name }, { label: "Jumlah kamar", value: String(r._count.rooms) }] }
-      : { id: r.id, primary: r.name, name: r.name, parent: r.property.name, parentId: r.property.id, detail: `${r._count.rooms} kamar`, editValues: { propertyId: r.propertyId, name: r.name, description: r.description || "" }, fields: [{ label: "Nama", value: r.name }, { label: "Properti", value: r.property.name }, { label: "Deskripsi", value: r.description || "—" }, { label: "Jumlah kamar", value: String(r._count.rooms) }] });
+
+  const dir = query.sortDir;
+  const orderBy =
+    kind === "buildings"
+      ? query.sortBy === "code" ? { code: dir } : query.sortBy === "name" ? { name: dir } : { createdAt: dir }
+      : kind === "floors"
+        ? query.sortBy === "code" ? { floorNumber: dir } : query.sortBy === "name" ? { name: dir } : { createdAt: dir }
+        : query.sortBy === "name" || query.sortBy === "code" ? { name: dir } : { createdAt: dir };
+
+  const model = db[modelName(kind)];
+  const include =
+    kind === "buildings"
+      ? { property: { select: { id: true, code: true, name: true } }, _count: { select: { floors: true } } }
+      : kind === "floors"
+        ? { building: { include: { property: { select: { id: true, code: true, name: true } } } }, _count: { select: { rooms: true } } }
+        : { property: { select: { id: true, code: true, name: true } }, _count: { select: { rooms: true } } };
+
+  const [total, rows, totalItems, usedItems, totalChildren, parentCount] = await Promise.all([
+    model.count({ where }),
+    model.findMany({
+      where,
+      include,
+      orderBy,
+      skip: (query.page - 1) * query.pageSize,
+      take: query.pageSize,
+    }),
+    model.count({ where: baseWhere }),
+    model.count({ where: { ...baseWhere, [childRelation]: { some: {} } } }),
+    kind === "buildings"
+      ? prisma.floor.count({ where: { building: { property: { organizationId } } } })
+      : kind === "floors"
+        ? prisma.room.count({ where: { floor: { building: { property: { organizationId } } } } })
+        : prisma.room.count({ where: { roomType: { property: { organizationId } } } }),
+    kind === "floors"
+      ? prisma.building.count({ where: { property: { organizationId } } })
+      : prisma.property.count({ where: { organizationId } }),
+  ]);
+
+  const items: StructureItem[] = rows.map((r: any) =>
+    kind === "buildings"
+      ? {
+          id: r.id,
+          primary: r.code,
+          name: r.name,
+          subtitle: r.property.code,
+          parent: r.property.name,
+          parentId: r.property.id,
+          detail: `${r._count.floors} lantai`,
+          childCount: r._count.floors,
+          createdAt: r.createdAt.toISOString(),
+          editValues: { propertyId: r.propertyId, code: r.code, name: r.name },
+        }
+      : kind === "floors"
+        ? {
+            id: r.id,
+            primary: `Lt. ${r.floorNumber}`,
+            name: r.name || `Lantai ${r.floorNumber}`,
+            subtitle: `Nomor lantai ${r.floorNumber}`,
+            parent: `${r.building.property.name} · ${r.building.name}`,
+            parentId: r.building.id,
+            detail: `${r._count.rooms} kamar`,
+            childCount: r._count.rooms,
+            createdAt: r.createdAt.toISOString(),
+            editValues: { buildingId: r.buildingId, floorNumber: r.floorNumber, name: r.name || "" },
+          }
+        : {
+            id: r.id,
+            primary: r.name,
+            name: r.name,
+            subtitle: r.description || "Tanpa deskripsi",
+            parent: r.property.name,
+            parentId: r.property.id,
+            detail: `${r._count.rooms} kamar`,
+            childCount: r._count.rooms,
+            createdAt: r.createdAt.toISOString(),
+            editValues: { propertyId: r.propertyId, name: r.name, description: r.description || "" },
+          },
+  );
+
+  return {
+    items,
+    total,
+    page: query.page,
+    pageSize: query.pageSize,
+    totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
+    statistics: {
+      totalItems,
+      usedItems,
+      emptyItems: Math.max(0, totalItems - usedItems),
+      totalChildren,
+      parentCount,
+    },
+  };
 }
 export async function saveStructure(kind: StructureKind, organizationId: string, userId: string, raw: unknown, id?: string, requestMeta?: { ipAddress?: string; userAgent?: string }) {
   let input: Record<string, unknown>;

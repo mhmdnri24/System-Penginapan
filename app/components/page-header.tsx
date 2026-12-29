@@ -8,7 +8,7 @@ type Props = {
   
 };
 
-export function PageHeader({ title, description, actions, image = imageUrl }: Props) {
+export function PageHeader({ title, description, actions, image }: Props) {
   const heading = (
     <div className="flex w-full flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
