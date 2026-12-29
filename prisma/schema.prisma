@@ -154,6 +154,7 @@ enum LockCommandType {
   create_ekey
   revoke_ekey
   unlock
+  lock
   sync
 }
 
@@ -779,8 +780,11 @@ model LockAccount {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   provider     LockProvider @relation(fields: [providerId], references: [id], onDelete: Restrict)
   devices      LockDevice[]
+  gateways     LockGateway[]
+  webhooks     LockWebhook[]
 
   @@unique([organizationId, providerId, externalUserId])
+  @@index([organizationId, status])
   @@map("lock_accounts")
 }
 
@@ -803,6 +807,8 @@ model LockDevice {
   commands        LockCommand[]
   events          LockEvent[]
   syncLogs        LockSyncLog[]
+  gatewayLinks    LockDeviceGateway[]
+  credentials     LockCredential[]
 
   @@unique([accountId, externalLockId])
   @@index([status, onlineStatus])
@@ -824,6 +830,50 @@ model LockDeviceRoom {
   @@index([roomId, isActive])
   @@index([lockDeviceId, isActive])
   @@map("lock_device_rooms")
+}
+
+model LockGateway {
+  id                 String             @id @default(uuid()) @db.Uuid
+  accountId          String             @db.Uuid
+  externalGatewayId  String
+  gatewayName        String?
+  gatewayMac         String?
+  gatewayVersion     String?
+  firmwareVersion    String?
+  onlineStatus       DeviceOnlineStatus @default(unknown)
+  lastSeenAt         DateTime?          @db.Timestamptz(6)
+  lastSyncedAt       DateTime?          @db.Timestamptz(6)
+  rawMetadata        Json?
+  createdAt          DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @db.Timestamptz(6)
+
+  account      LockAccount          @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  deviceLinks  LockDeviceGateway[]
+
+  @@unique([accountId, externalGatewayId])
+  @@index([accountId, onlineStatus])
+  @@index([gatewayMac])
+  @@map("lock_gateways")
+}
+
+model LockDeviceGateway {
+  id           String    @id @default(uuid()) @db.Uuid
+  lockDeviceId String    @db.Uuid
+  gatewayId    String    @db.Uuid
+  rssi         Int?
+  isConnected  Boolean   @default(true)
+  lastSeenAt   DateTime? @db.Timestamptz(6)
+  lastSyncedAt DateTime? @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+
+  lockDevice LockDevice  @relation(fields: [lockDeviceId], references: [id], onDelete: Cascade)
+  gateway    LockGateway @relation(fields: [gatewayId], references: [id], onDelete: Cascade)
+
+  @@unique([lockDeviceId, gatewayId])
+  @@index([gatewayId, isConnected])
+  @@index([lockDeviceId, isConnected])
+  @@map("lock_device_gateways")
 }
 
 model AccessGrant {
@@ -856,6 +906,7 @@ model AccessGrant {
 model LockCredential {
   id                   String           @id @default(uuid()) @db.Uuid
   accessGrantId        String           @db.Uuid
+  lockDeviceId         String           @db.Uuid
   credentialType       CredentialType
   externalCredentialId String?
   credentialName       String?
@@ -863,12 +914,18 @@ model LockCredential {
   validUntil           DateTime?        @db.Timestamptz(6)
   status               CredentialStatus @default(pending)
   lastSyncedAt         DateTime?        @db.Timestamptz(6)
+  lastErrorCode        String?
+  lastErrorMessage     String?
+  metadata             Json?
   createdAt            DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt            DateTime         @updatedAt @db.Timestamptz(6)
 
   accessGrant AccessGrant @relation(fields: [accessGrantId], references: [id], onDelete: Cascade)
+  lockDevice  LockDevice  @relation(fields: [lockDeviceId], references: [id], onDelete: Restrict)
 
   @@index([accessGrantId, status])
+  @@index([lockDeviceId, credentialType, status])
+  @@index([lockDeviceId, externalCredentialId])
   @@map("lock_credentials")
 }
 
@@ -882,32 +939,67 @@ model LockCommand {
   providerRequestId String?
   status            LockCommandStatus @default(queued)
   retryCount        Int               @default(0)
-  requestedAt       DateTime          @default(now()) @db.Timestamptz(6)
+  maxRetries        Int               @default(3)
+  availableAt       DateTime          @default(now()) @db.Timestamptz(6)
+  startedAt         DateTime?         @db.Timestamptz(6)
   executedAt        DateTime?         @db.Timestamptz(6)
   confirmedAt       DateTime?         @db.Timestamptz(6)
+  nextRetryAt       DateTime?         @db.Timestamptz(6)
+  workerId          String?
+  providerErrorCode String?
   errorMessage      String?
   response          Json?
 
   lockDevice  LockDevice   @relation(fields: [lockDeviceId], references: [id], onDelete: Restrict)
   accessGrant AccessGrant? @relation(fields: [accessGrantId], references: [id], onDelete: SetNull)
 
-  @@index([status, requestedAt])
-  @@index([lockDeviceId, requestedAt])
+  @@index([status, availableAt, requestedAt])
+  @@index([lockDeviceId, status, requestedAt])
+  @@index([providerRequestId])
   @@map("lock_commands")
 }
 
 model LockEvent {
-  id           String   @id @default(uuid()) @db.Uuid
-  lockDeviceId String   @db.Uuid
-  eventType    String
-  eventAt      DateTime @db.Timestamptz(6)
-  rawData      Json?
-  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  id               String          @id @default(uuid()) @db.Uuid
+  lockDeviceId     String          @db.Uuid
+  externalEventId  String?
+  externalRecordId String?
+  eventType        String
+  credentialType   CredentialType?
+  eventAt          DateTime        @db.Timestamptz(6)
+  direction        String?
+  isAuthorized     Boolean?
+  rawData          Json?
+  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
 
   lockDevice LockDevice @relation(fields: [lockDeviceId], references: [id], onDelete: Cascade)
 
+  @@unique([lockDeviceId, externalRecordId])
   @@index([lockDeviceId, eventAt])
+  @@index([eventType, eventAt])
   @@map("lock_events")
+}
+
+model LockWebhook {
+  id              String        @id @default(uuid()) @db.Uuid
+  accountId       String        @db.Uuid
+  provider        String        @default("ttlock")
+  externalEventId String?
+  eventType       String?
+  status          WebhookStatus @default(received)
+  payload         Json
+  signatureValid  Boolean?
+  receivedAt      DateTime      @default(now()) @db.Timestamptz(6)
+  processedAt     DateTime?     @db.Timestamptz(6)
+  attemptCount    Int           @default(0)
+  errorMessage    String?
+
+  account LockAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, externalEventId])
+  @@index([status, receivedAt])
+  @@index([accountId, receivedAt])
+  @@map("lock_webhooks")
 }
 
 model LockSyncLog {
@@ -916,8 +1008,10 @@ model LockSyncLog {
   syncType     String
   status       String
   message      String?
+  providerCode String?
   requestData  Json?
   responseData Json?
+  itemCount    Int?
   startedAt    DateTime  @default(now()) @db.Timestamptz(6)
   finishedAt   DateTime? @db.Timestamptz(6)
 
