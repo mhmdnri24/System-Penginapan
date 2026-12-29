@@ -539,7 +539,7 @@ export async function unassignLockFromRoom(actor: SmartLockActor, assignmentId: 
 }
 
 function parseDateTimeInZone(value: string, timeZone: string): Date {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) throw new SmartLockDomainError("Format tanggal dan waktu akses tidak valid.");
   const [, year, month, day, hour, minute] = match;
   const naiveUtc = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute));
@@ -784,7 +784,7 @@ export async function revokeLockCredential(actor: SmartLockActor, credentialId: 
       });
       await tx.lockCredential.update({
         where: { id: credential.id },
-        data: { status: "revoked", lastSyncedAt: new Date() },
+        data: { status: "revoked", lastSyncedAt: new Date(), metadata: { revokedAt: new Date().toISOString() } },
       });
       await tx.accessGrant.update({
         where: { id: credential.accessGrantId },
