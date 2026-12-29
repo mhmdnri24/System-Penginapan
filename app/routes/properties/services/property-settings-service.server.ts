@@ -1,8 +1,9 @@
 import { Prisma } from "../../../generated/prisma/client";
 import { prisma } from "../../../lib/db.server";
-import { propertySettingsSchema } from "../../../schemas/property/property-settings-schema";
+
 import type { PropertyActorContext } from "../types/property-types";
 import { PropertyDomainError } from "../types/property-types";
+import { propertySettingsSchema } from "../schemas/property-settings-schema";
 
 export async function updatePropertySettings(
   actor: PropertyActorContext,

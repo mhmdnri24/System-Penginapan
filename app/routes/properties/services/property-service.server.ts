@@ -4,8 +4,8 @@ import {
   createPropertySchema,
   propertyListQuerySchema,
   updatePropertySchema,
-} from "../../../schemas/property/property-schema";
-import { propertySettingsSchema } from "../../../schemas/property/property-settings-schema";
+} from "../schemas/property-schema";
+import { propertySettingsSchema } from "../schemas/property-settings-schema";
  
 import type {
   PropertyActorContext,
