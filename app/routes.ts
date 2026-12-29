@@ -1,11 +1,16 @@
-import { type RouteConfig, index, layout, route } from "@react-router/dev/routes";
+import {
+  type RouteConfig,
+  index,
+  layout,
+  route,
+} from "@react-router/dev/routes";
 
 export default [
   layout("routes/admin-layout.tsx", [
     index("routes/dashboard.tsx"),
     route("reservasi", "routes/placeholder.tsx", { id: "reservasi" }),
-    
-    route("tamu", "routes/placeholder.tsx", { id: "tamu" }),
+
+     
     route("pembayaran", "routes/pembayaran.tsx"),
     route("laporan", "routes/placeholder.tsx", { id: "laporan" }),
     route("pengaturan", "routes/placeholder.tsx", { id: "pengaturan" }),
@@ -14,21 +19,43 @@ export default [
     route("komponen", "routes/komponen.tsx"),
 
     // Property Management Module (kebab-case, scoped inside admin-layout)
-    route("properti", "routes/properties/properties._index.tsx", { id: "properti-index" }),
-    route("properti/baru", "routes/properties/properties.new.tsx", { id: "properti-new" }),
-    route("properties/:propertyId", "routes/properties/$property-id.tsx", { id: "properti-detail" }),
-    route("properties/:propertyId/edit", "routes/properties/$property-id.edit.tsx", { id: "properti-edit" }),
+    route("properti", "routes/properties/properties._index.tsx", {
+      id: "properti-index",
+    }),
+    route("properti/baru", "routes/properties/properties.new.tsx", {
+      id: "properti-new",
+    }),
+    route("properties/:propertyId", "routes/properties/$property-id.tsx", {
+      id: "properti-detail",
+    }),
+    route(
+      "properties/:propertyId/edit",
+      "routes/properties/$property-id.edit.tsx",
+      { id: "properti-edit" },
+    ),
 
     route("tagihan", "routes/placeholder.tsx", { id: "tagihan" }),
     route("utilitas", "routes/placeholder.tsx", { id: "utilitas" }),
     route("smart-lock", "routes/placeholder.tsx", { id: "smart-lock" }),
-    route("pengaturan/billing", "routes/placeholder.tsx", { id: "billing-settings" }),
-    route("pengaturan/integrasi", "routes/placeholder.tsx", { id: "payment-integrations" }),
+    route("pengaturan/billing", "routes/placeholder.tsx", {
+      id: "billing-settings",
+    }),
+    route("pengaturan/integrasi", "routes/placeholder.tsx", {
+      id: "payment-integrations",
+    }),
 
     route("kamar", "routes/rooms/rooms._index.tsx", { id: "kamar-index" }),
-route("kamar/baru", "routes/rooms/rooms.new.tsx", { id: "kamar-new" }),
-route("kamar/:roomId", "routes/rooms/$room-id.tsx", { id: "kamar-detail" }),
-route("kamar/:roomId/edit", "routes/rooms/$room-id.edit.tsx", { id: "kamar-edit" }),
+    route("kamar/baru", "routes/rooms/rooms.new.tsx", { id: "kamar-new" }),
+    route("kamar/:roomId", "routes/rooms/$room-id.tsx", { id: "kamar-detail" }),
+    route("kamar/:roomId/edit", "routes/rooms/$room-id.edit.tsx", {
+      id: "kamar-edit",
+    }),
+
+    route("tamu", "routes/residents/residents._index.tsx", { id: "penghuni-index" }),
+    route("penghuni/baru", "routes/residents/residents.new.tsx", { id: "penghuni-new" }),
+    route("penghuni/:residentId", "routes/residents/$resident-id.tsx", { id: "penghuni-detail" }),
+    route("penghuni/:residentId/edit", "routes/residents/$resident-id.edit.tsx", { id: "penghuni-edit" }),
+
   ]),
 
   route("login", "routes/auth/login.tsx"),
