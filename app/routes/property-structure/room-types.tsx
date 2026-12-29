@@ -6,7 +6,7 @@ const kind = "room-types" as const;
 export async function loader({ request }: { request: Request }) {
  const auth = await requirePermission(request, "room_types.view"); const url = new URL(request.url);
  const [items, options] = await Promise.all([listStructures(kind, auth.organization.id, url.searchParams.get("search") ?? ""), getStructureOptions(auth.organization.id)]);
- return { items, options, search: url.searchParams.get("search") ?? "", canManage: auth.permissions.includes("room_types.create") || auth.permissions.includes("room_types.update") || auth.permissions.includes("room_types.delete") };
+ return { items, options, search: url.searchParams.get("search") ?? "", canCreate: auth.permissions.includes("room_types.create"), canUpdate: auth.permissions.includes("room_types.update"), canDelete: auth.permissions.includes("room_types.delete") };
 }
 export async function action({ request }: { request: Request }) {
  const form = await request.formData(); const intent = String(form.get("_intent")); const auth = await requirePermission(request, intent === "delete" ? "room_types.delete" : intent === "update" ? "room_types.update" : "room_types.create");
