@@ -1,9 +1,10 @@
 import { redirect, useLoaderData, useActionData } from "react-router";
 import { requirePermission } from "../../lib/auth.server";
-import { getStructureOptions, listStructures, saveStructure, deleteStructure, StructureError, structureMeta } from "../../modules/property-structure/property-structure.server";
+import { getStructureOptions, listStructures, saveStructure, deleteStructure, StructureError, structureMeta, ensureStructurePermissions } from "../../modules/property-structure/property-structure.server";
 import { StructureManager } from "../../modules/property-structure/structure-manager";
 const kind = "room-types" as const;
 export async function loader({ request }: { request: Request }) {
+ await ensureStructurePermissions();
  const auth = await requirePermission(request, "room_types.view"); const url = new URL(request.url);
  const [items, options] = await Promise.all([listStructures(kind, auth.organization.id, url.searchParams.get("search") ?? ""), getStructureOptions(auth.organization.id)]);
  return { items, options, search: url.searchParams.get("search") ?? "", canCreate: auth.permissions.includes("room_types.create"), canUpdate: auth.permissions.includes("room_types.update"), canDelete: auth.permissions.includes("room_types.delete") };
