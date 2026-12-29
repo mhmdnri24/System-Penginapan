@@ -940,6 +940,7 @@ model LockCommand {
   status            LockCommandStatus @default(queued)
   retryCount        Int               @default(0)
   maxRetries        Int               @default(3)
+  requestedAt       DateTime          @default(now()) @db.Timestamptz(6)
   availableAt       DateTime          @default(now()) @db.Timestamptz(6)
   startedAt         DateTime?         @db.Timestamptz(6)
   executedAt        DateTime?         @db.Timestamptz(6)
