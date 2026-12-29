@@ -52,41 +52,25 @@ export const navItems: NavItem[] = [
     icon: "M7 3h10l4 4v14H3V3zM17 3v5h4M7 12h10M7 16h10",
   },
 
-  {
-
-  to: "/properti",
-  label: "Manajemen Properti",
-  permission: "properties.view",
-  icon: "building-2",
-  children: [
-    {
-      to: "/properti",
-      label: "Daftar Properti",
-      permission: "properties.view",
-    },
-    {
+   {
       to: "/properti/gedung",
       label: "Gedung",
       permission: "buildings.view",
+      icon:"M5 6h14a3 3 0 013 3v7a3 3 0 01-3 3H5a3 3 0 01-3-3V9a3 3 0 013-3zM2 10h20M6 15h4",
     },
     {
       to: "/properti/lantai",
       label: "Lantai",
       permission: "floors.view",
+      icon:"M5 6h14a3 3 0 013 3v7a3 3 0 01-3 3H5a3 3 0 01-3-3V9a3 3 0 013-3zM2 10h20M6 15h4",
     },
     {
       to: "/properti/tipe-kamar",
       label: "Tipe Kamar",
       permission: "room_types.view",
+      icon:"M5 6h14a3 3 0 013 3v7a3 3 0 01-3 3H5a3 3 0 01-3-3V9a3 3 0 013-3zM2 10h20M6 15h4",
     },
-    {
-      to: "/properti/kamar",
-      label: "Kamar",
-      permission: "rooms.view",
-    },
-  ],
 
-  },
   {
     to: "/pembayaran",
     label: "Pembayaran",

@@ -10,6 +10,10 @@ export default [
     index("routes/dashboard.tsx"),
     route("reservasi", "routes/placeholder.tsx", { id: "reservasi" }),
 
+    route("pengaturan/pengguna", "routes/users/users._index.tsx"),
+    route("pengaturan/pengguna/baru", "routes/users/users.new.tsx"),
+    route("pengaturan/pengguna/:userId", "routes/users/$user-id.tsx"),
+    route("pengaturan/pengguna/:userId/edit", "routes/users/$user-id.edit.tsx"),
      
     route("pembayaran", "routes/pembayaran.tsx"),
     route("laporan", "routes/placeholder.tsx", { id: "laporan" }),
@@ -28,6 +32,9 @@ export default [
     route("properti/baru", "routes/properties/properties.new.tsx", {
       id: "properti-new",
     }),
+    route("properti/gedung", "routes/property-structure/buildings.tsx", { id: "property-buildings" }),
+    route("properti/lantai", "routes/property-structure/floors.tsx", { id: "property-floors" }),
+    route("properti/tipe-kamar", "routes/property-structure/room-types.tsx", { id: "property-room-types" }),
     route("properties/:propertyId", "routes/properties/$property-id.tsx", {
       id: "properti-detail",
     }),

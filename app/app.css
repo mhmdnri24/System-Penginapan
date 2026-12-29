@@ -1,83 +1,123 @@
 @import "tailwindcss";
 
-/* --accent diisi dari app/config/theme.ts (lihat root.tsx) */
 @theme {
   --font-sans: "Urbanist", system-ui, sans-serif;
   --color-brand: var(--accent);
-  --color-sage: color-mix(in srgb, var(--accent) 65%, white);
-  --color-mint: color-mix(in srgb, var(--accent) 18%, white);
+  --color-sage: #6ac9ad;
+  --color-mint: #c9f3e8;
   --color-cream: #fff6e5;
-  --color-peach: #ffe4d5;
-  --color-blush: #fde4e4;
-  --color-bg: #f6f6f6;
+  --color-peach: #ffeadb;
+  --color-blush: #f3e8ff;
+  --color-bg: #f4f7fc;
   --color-surf: #ffffff;
 }
 
-@layer base {
-  body { min-height: 100vh; color: #111; background: #f6f6f6; }
+:root {
+  --dashboard-ink: #172554;
+  --dashboard-muted: #64748b;
+  --dashboard-line: #e7edf5;
+  --dashboard-green: #10b981;
+  --dashboard-blue: #3b82f6;
+  --dashboard-orange: #f59e0b;
+  --dashboard-purple: #8b5cf6;
 }
 
-/* Teks aksen sedikit lebih gelap agar terbaca di latar putih */
+@layer base {
+  * { box-sizing: border-box; }
+  html { background: #f4f7fc; }
+  body {
+    min-height: 100vh;
+    color: var(--dashboard-ink);
+    background:
+      radial-gradient(ellipse at 94% 0%, rgb(190 245 229 / .42), transparent 27rem),
+      radial-gradient(ellipse at 0% 58%, rgb(219 232 255 / .38), transparent 32rem),
+      #f4f7fc;
+    font-family: "Urbanist", system-ui, sans-serif;
+  }
+  button, a { -webkit-tap-highlight-color: transparent; }
+}
+
 @layer utilities {
-  .text-brand { color: color-mix(in srgb, var(--accent) 80%, black); }
+  .text-brand { color: color-mix(in srgb, var(--accent) 80%, #123); }
 }
 
 @utility raised { background: #fff; }
-@utility soft { background: #fff; border: 1px solid #ececec; }
-@utility inset { background: #f6f6f6; border: 1px solid #ececec; }
-@utility pressed { background: #ededed; }
-@utility neu-raised { box-shadow: 0 12px 32px rgb(0 0 0 / 0.08); }
-@utility neu-soft { box-shadow: 0 2px 8px rgb(0 0 0 / 0.05); }
-@utility neu-inset { box-shadow: inset 0 0 0 1px #e8e8e8; }
-
+@utility soft { background: rgb(255 255 255 / .88); border: 1px solid rgb(226 232 240 / .85); }
+@utility inset { background: #f8fafc; border: 1px solid #e8edf4; }
+@utility pressed { background: #edf2f7; }
+@utility neu-raised { box-shadow: 0 14px 36px rgb(30 52 86 / .09), 0 2px 8px rgb(30 52 86 / .035); }
+@utility neu-soft { box-shadow: 0 4px 16px rgb(30 52 86 / .055); }
+@utility neu-inset { box-shadow: inset 0 0 0 1px #e8edf4; }
 @utility btn-primary {
   background: var(--accent);
   color: #fff;
-  &:hover { filter: brightness(0.94); }
+  &:hover { filter: brightness(.95); }
 }
-
-@utility sec-title { font-weight: 500; font-size: 1.25rem; }
-@utility sub { font-weight: 500; font-size: 0.9rem; color: #555; }
-
+@utility sec-title { font-weight: 700; font-size: 1.2rem; letter-spacing: -.025em; color: #172554; }
+@utility sub { font-weight: 500; font-size: .9rem; color: #64748b; }
 @utility nav-link {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.6rem 0.8rem;
+  gap: .48rem;
+  padding: .68rem .88rem;
   border-radius: 9999px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #404040;
+  font-size: .875rem;
+  font-weight: 650;
+  color: #334155;
   white-space: nowrap;
-  &:hover { background: #f4f4f4; }
+  transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+  &:hover { background: #f1f5f9; color: #0f172a; }
 }
 @utility nav-link-active {
-  background: var(--accent);
-  color: #fff;
-  &:hover { background: var(--accent); }
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+  box-shadow: 0 5px 14px rgb(16 185 129 / .22);
+  &:hover { background: linear-gradient(135deg, #10b981, #059669); color: white; }
 }
-
-@utility hatch {
-  background: repeating-linear-gradient(45deg, transparent 0 7px, #dcdcdc 7px 9px);
-}
-
+@utility hatch { background: repeating-linear-gradient(45deg, transparent 0 7px, #dbe4ed 7px 9px); }
 @utility hide-scroll {
   scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
+  &::-webkit-scrollbar { display: none; }
 }
 
-/* ===== Skeleton shimmer ===== */
+/* Dashboard visual system */
+.dashboard-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / .9);
+  border-radius: 1.65rem;
+  background: rgb(255 255 255 / .94);
+  box-shadow: 0 12px 30px rgb(30 52 86 / .065), 0 2px 7px rgb(30 52 86 / .025);
+}
+.dashboard-kpi { min-height: 154px; padding: 1.45rem 1.6rem; }
+.dashboard-kpi::after {
+  content: "";
+  position: absolute;
+  width: 150px;
+  height: 72px;
+  right: -24px;
+  bottom: -32px;
+  border-radius: 50%;
+  background: var(--kpi-tint);
+  opacity: .8;
+  filter: blur(1px);
+}
+.kpi-icon { width: 4.25rem; height: 4.25rem; display: grid; place-items: center; border-radius: 1.25rem; color: white; background: var(--kpi-color); box-shadow: 0 9px 20px color-mix(in srgb, var(--kpi-color) 27%, transparent); }
+.kpi-green { --kpi-color: #10b981; --kpi-tint: #d9fbe8; }
+.kpi-blue { --kpi-color: #3b82f6; --kpi-tint: #dbeafe; }
+.kpi-orange { --kpi-color: #f97316; --kpi-tint: #ffeadb; }
+.kpi-purple { --kpi-color: #8b5cf6; --kpi-tint: #eee4ff; }
+.report-tile { position: relative; overflow: hidden; min-height: 154px; border: 1px solid var(--tile-border); border-radius: 1.5rem; padding: 1.35rem; background: var(--tile-bg); }
+.report-tile::after { content: ""; position: absolute; width: 130px; height: 58px; right: -18px; bottom: -27px; border-radius: 50%; background: var(--tile-wave); opacity: .8; }
+.report-teal { --tile-border: #d8f3ed; --tile-bg: linear-gradient(135deg,#fff,#f2fffb); --tile-wave: #c9f5e9; --tile-color: #0dba91; --tile-icon-bg: #c8f7eb; }
+.report-sky { --tile-border: #dceaff; --tile-bg: linear-gradient(135deg,#fff,#f3f7ff); --tile-wave: #d5e6ff; --tile-color: #2678e8; --tile-icon-bg: #d8eaff; }
+.report-violet { --tile-border: #eadfff; --tile-bg: linear-gradient(135deg,#fff,#faf6ff); --tile-wave: #eadcff; --tile-color: #8b5cf6; --tile-icon-bg: #edddff; }
+.report-amber { --tile-border: #f7e8d5; --tile-bg: linear-gradient(135deg,#fff,#fff8f0); --tile-wave: #ffead3; --tile-color: #e78318; --tile-icon-bg: #ffebc7; }
+.report-icon { width: 4.5rem; height: 4.5rem; display: grid; place-items: center; flex-shrink: 0; border-radius: 9999px; color: var(--tile-color); background: var(--tile-icon-bg); }
+
 @utility shimmer {
-  background: linear-gradient(90deg, #ececec 25%, #f6f6f6 50%, #ececec 75%);
+  background: linear-gradient(90deg, #e9eef5 25%, #f8fafc 50%, #e9eef5 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite;
 }
-
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
-}
+@keyframes shimmer { to { background-position: -200% 0; } }
