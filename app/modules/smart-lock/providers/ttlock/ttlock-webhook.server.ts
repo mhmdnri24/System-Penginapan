@@ -102,6 +102,7 @@ export async function receiveTTLockLockRecord(request: Request): Promise<Respons
         username: record.username ?? null,
         lockDate: record.lockDate ?? null,
         serverDate: record.serverDate ?? null,
+        electricQuantity: record.electricQuantity ?? null,
       };
       const externalRecordId = digest(stableRecord);
       const eventTime = Number(record.lockDate ?? record.serverDate ?? Date.now());
@@ -124,6 +125,10 @@ export async function receiveTTLockLockRecord(request: Request): Promise<Respons
         },
         update: {},
       });
+      const battery = Number(record.electricQuantity);
+      if (Number.isInteger(battery) && battery >= 0 && battery <= 100) {
+        await tx.lockDevice.update({ where: { id: device.id }, data: { batteryLevel: battery } });
+      }
     }
 
     await tx.lockWebhook.update({
