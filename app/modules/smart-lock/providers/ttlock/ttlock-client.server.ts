@@ -144,10 +144,12 @@ export async function ttlockGet<T>(
 }
 
 export function isTTLockConfigured(): boolean {
+  const key = process.env.TTLOCK_TOKEN_ENCRYPTION_KEY;
   return Boolean(
-    process.env.TTLOCK_CLIENT_ID &&
-    process.env.TTLOCK_CLIENT_SECRET &&
-    process.env.TTLOCK_API_BASE_URL &&
-    process.env.TTLOCK_TOKEN_ENCRYPTION_KEY,
+    process.env.TTLOCK_CLIENT_ID?.trim() &&
+    process.env.TTLOCK_CLIENT_SECRET?.trim() &&
+    process.env.TTLOCK_API_BASE_URL?.trim() &&
+    key &&
+    Buffer.from(key, "base64").length === 32,
   );
 }
