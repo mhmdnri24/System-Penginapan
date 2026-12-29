@@ -5,9 +5,15 @@ import { Navbar } from "../components/layout/navbar";
 import { ToastProvider } from "../components/ui";
 import { PageLoader } from "../components/ui/page-loader";
 import { requireUser } from "../lib/auth.server";
+import { prisma } from "../lib/db.server";
+import { PERMISSION_DEFINITIONS } from "../lib/permissions.server";
 import { Building } from "lucide-react";
 
 export async function loader({ request }: Route.LoaderArgs) {
+  const smartLockPermissions = PERMISSION_DEFINITIONS.filter(([code]) => code.startsWith("smart_lock."));
+  await Promise.all(smartLockPermissions.map(([code, module, name]) =>
+    prisma.permission.upsert({ where: { code }, update: { module, name }, create: { code, module, name } }),
+  ));
   const auth = await requireUser(request);
   return { auth };
 }
