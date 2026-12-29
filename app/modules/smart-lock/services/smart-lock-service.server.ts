@@ -305,6 +305,23 @@ export async function syncTTLockAccount(actor: SmartLockActor, accountId: string
     throw new SmartLockDomainError(error instanceof Error ? error.message : "Sinkronisasi TTLock gagal.", 502);
   }
 
+  // Fetch cloud data before opening the database transaction. TTLock gateway calls can take
+  // several seconds and must not hold an interactive Prisma transaction open.
+  const gatewayDeviceLists = new Map<string, TTLockGatewayDevice[]>();
+  for (const gateway of gateways) {
+    try {
+      const response = await ttlockGet<{ list?: TTLockGatewayDevice[] }>(
+        "/v3/gateway/listDevice", accessToken, { gatewayId: gateway.gatewayId },
+      );
+      gatewayDeviceLists.set(
+        String(gateway.gatewayId),
+        Array.isArray(response.list) ? response.list : [],
+      );
+    } catch {
+      gatewayDeviceLists.set(String(gateway.gatewayId), []);
+    }
+  }
+
   const lockIds = new Map<string, string>();
   await prisma.$transaction(async (tx) => {
     for (const lock of locks) {
@@ -350,17 +367,7 @@ export async function syncTTLockAccount(actor: SmartLockActor, accountId: string
         select: { id: true },
       });
 
-      let gatewayDevices: TTLockGatewayDevice[] = [];
-      try {
-        const response = await ttlockGet<{ list?: TTLockGatewayDevice[] }>(
-          "/v3/gateway/listDevice", accessToken, { gatewayId: gateway.gatewayId },
-        );
-        gatewayDevices = Array.isArray(response.list) ? response.list : [];
-      } catch {
-        // Gateway metadata is still synchronized; a transient nearby-device query must not discard it.
-      }
-
-      for (const linkedDevice of gatewayDevices) {
+      for (const linkedDevice of gatewayDeviceLists.get(externalGatewayId) ?? []) {
         if (linkedDevice.deviceType !== 0) continue;
         const lockDeviceId = lockIds.get(String(linkedDevice.deviceId));
         if (!lockDeviceId) continue;
