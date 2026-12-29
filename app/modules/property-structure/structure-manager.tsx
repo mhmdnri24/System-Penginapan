@@ -16,7 +16,7 @@ export function StructureManager({ kind, title, items, options, search, canCreat
   : field==="description" ? <textarea name={field} rows={2} defaultValue={String(values?.[field] ?? "")} className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2"/>
   : <Input name={field} type={field==="floorNumber"?"number":"text"} required={field!=="description" && !(kind==="floors" && field==="name")} min={field==="floorNumber"?-5:undefined} max={field==="floorNumber"?200:undefined} defaultValue={values?.[field] ?? ""}/>}</label>;
  return <div className="space-y-5">
-  <PageHeader title={title} description={`Kelola data ${title.toLowerCase()} untuk struktur properti.`} image={null}/>
+  <PageHeader title={title} description={`Kelola data ${title.toLowerCase()} untuk struktur properti.`} image=""/>
   {error && <Alert tone="danger" title={error}/>}
   {canCreate && <Card className="space-y-3"><div><h2 className="font-bold">Tambah {kind==="buildings"?"Gedung":kind==="floors"?"Lantai":"Tipe Kamar"}</h2><p className="mt-1 text-xs text-stone-500">Lengkapi data berikut untuk menambahkan master data.</p></div>
    <Form method="post" className="grid gap-3 md:grid-cols-3"><input type="hidden" name="_intent" value="create"/>{fields.map(field=>renderField(field))}<div className="flex items-end"><Button type="submit" disabled={(kind!=="floors"&&options.properties.length===0)||(kind==="floors"&&options.buildings.length===0)}>Tambah data</Button></div></Form></Card>}
