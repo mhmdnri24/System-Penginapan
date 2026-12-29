@@ -22,6 +22,8 @@ export async function loader({ request }: { request: Request }) {
     result,
     filters,
     canCreate: auth.permissions.includes("users.manage"),
+    canEdit: auth.permissions.includes("users.manage"),
+    currentMemberId: auth.memberId,
   };
 }
 
