@@ -5,6 +5,8 @@ import {
   assignLockToRoom,
   connectTTLockAccount,
   getSmartLockDashboard,
+  issueResidentPin,
+  revokeLockCredential,
   SmartLockDomainError,
   syncTTLockAccount,
   unassignLockFromRoom,
@@ -25,7 +27,7 @@ export async function loader({ request }: { request: Request }) {
   const tab = new URL(request.url).searchParams.get("tab") ?? "overview";
   return {
     dashboard,
-    tab: ["overview", "devices", "gateways", "activity"].includes(tab) ? tab : "overview",
+    tab: ["overview", "devices", "access", "gateways", "activity"].includes(tab) ? tab : "overview",
     canManage: auth.permissions.includes("smart_lock.manage"),
   };
 }
@@ -49,6 +51,24 @@ export async function action({ request }: { request: Request }) {
     if (intent === "sync-account") {
       const result = await syncTTLockAccount(ctx, value("accountId"));
       return data({ ok: true, message: `Sinkronisasi selesai: ${result.lockCount} perangkat dan ${result.gatewayCount} gateway.` });
+    }
+    if (intent === "issue-pin") {
+      const result = await issueResidentPin(ctx, {
+        lockDeviceId: value("lockDeviceId"),
+        rentalResidentId: value("rentalResidentId"),
+        credentialName: value("credentialName"),
+        validFrom: value("validFrom"),
+        validUntil: value("validUntil"),
+      });
+      return data({
+        ok: true,
+        message: "PIN berhasil dibuat dan dikirim ke lock. Salin PIN sekarang; kode tidak ditampilkan kembali.",
+        pin: result.pin,
+      });
+    }
+    if (intent === "revoke-pin") {
+      await revokeLockCredential(ctx, value("credentialId"));
+      return data({ ok: true, message: "PIN berhasil dicabut dari perangkat." });
     }
     if (intent === "assign-room") {
       await assignLockToRoom(ctx, value("lockDeviceId"), value("roomId"));
@@ -74,6 +94,7 @@ type Dashboard = LoaderData["dashboard"];
 const tabs = [
   { id: "overview", label: "Ringkasan", icon: Activity },
   { id: "devices", label: "Perangkat", icon: LockKeyhole },
+  { id: "access", label: "Akses & PIN", icon: KeyRound },
   { id: "gateways", label: "Gateway", icon: Router },
   { id: "activity", label: "Aktivitas", icon: ShieldCheck },
 ] as const;
@@ -212,6 +233,54 @@ function DeviceList({ dashboard, canManage, busy }: { dashboard: Dashboard; canM
   );
 }
 
+function AccessPanel({ dashboard, canManage, busy }: { dashboard: Dashboard; canManage: boolean; busy: boolean }) {
+  return (
+    <div className="space-y-5">
+      {canManage && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-start gap-3">
+            <span className="rounded-xl bg-indigo-50 p-3 text-indigo-600"><KeyRound size={21} /></span>
+            <div><h2 className="font-semibold text-slate-900">Terbitkan PIN penghuni</h2><p className="mt-1 text-sm text-slate-500">PIN custom 6 digit dengan masa berlaku yang dibatasi oleh periode sewa aktif. Lock harus terhubung ke gateway online.</p></div>
+          </div>
+          {dashboard.devices.length === 0 || dashboard.activeRentalResidents.length === 0 ? (
+            <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Diperlukan perangkat tersinkron dan penghuni dengan sewa aktif sebelum PIN dapat diterbitkan.</p>
+          ) : (
+            <Form method="post" className="mt-5 grid gap-4 md:grid-cols-2">
+              <input type="hidden" name="intent" value="issue-pin" />
+              <label className="grid gap-1.5 text-sm font-medium text-slate-700">Perangkat lock
+                <select name="lockDeviceId" required defaultValue="" className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"><option value="" disabled>Pilih perangkat</option>{dashboard.devices.map((device) => <option key={device.id} value={device.id}>{device.lockName}{device.rooms[0] ? ` · ${device.rooms[0].roomCode}` : " · Belum dipetakan"}</option>)}</select>
+              </label>
+              <label className="grid gap-1.5 text-sm font-medium text-slate-700">Penghuni / sewa aktif
+                <select name="rentalResidentId" required defaultValue="" className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"><option value="" disabled>Pilih penghuni</option>{dashboard.activeRentalResidents.map((resident) => <option key={resident.id} value={resident.id}>{resident.residentName} · {resident.rentalCode} · {resident.roomCode}</option>)}</select>
+              </label>
+              <label className="grid gap-1.5 text-sm font-medium text-slate-700">Nama credential (opsional)
+                <input name="credentialName" placeholder="Contoh: PIN Budi - Kamar 101" className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-indigo-500" />
+              </label>
+              <label className="grid gap-1.5 text-sm font-medium text-slate-700">Berlaku mulai
+                <input name="validFrom" type="datetime-local" required className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-indigo-500" />
+              </label>
+              <label className="grid gap-1.5 text-sm font-medium text-slate-700">Berlaku sampai
+                <input name="validUntil" type="datetime-local" required className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 outline-none focus:border-indigo-500" />
+              </label>
+              <div className="flex items-end"><button disabled={busy} className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">Terbitkan PIN ke lock</button></div>
+            </Form>
+          )}
+        </section>
+      )}
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-semibold text-slate-900">Daftar akses penghuni</h2><p className="mt-1 text-xs text-slate-500">Riwayat akses tetap disimpan meskipun masa sewa telah berakhir.</p></div>
+        {dashboard.accessGrants.length ? <div className="divide-y divide-slate-100">
+          {dashboard.accessGrants.map((grant) => <div key={grant.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+            <div className="min-w-0"><p className="font-semibold text-slate-800">{grant.residentName}</p><p className="mt-1 text-xs text-slate-500">{grant.rentalCode} · {grant.lockName} · {grant.residentCode}</p><p className="mt-1 text-xs text-slate-400">{new Date(grant.validFrom).toLocaleString("id-ID")} — {grant.validUntil ? new Date(grant.validUntil).toLocaleString("id-ID") : "Tanpa batas"}</p>{grant.credential && <p className="mt-1 text-xs text-slate-500">{grant.credential.credentialName ?? "PIN"} · dibuat {new Date(grant.credential.createdAt).toLocaleString("id-ID")}</p>}</div>
+            <div className="flex items-center gap-3"><StatusPill value={grant.status} />{grant.credential && <StatusPill value={grant.credential.status} />}{canManage && grant.credential?.status === "active" && <Form method="post"><input type="hidden" name="intent" value="revoke-pin" /><input type="hidden" name="credentialId" value={grant.credential.id} /><button disabled={busy} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50">Cabut PIN</button></Form>}</div>
+          </div>)}
+        </div> : <p className="px-5 py-12 text-center text-sm text-slate-400">Belum ada akses penghuni yang diterbitkan.</p>}
+      </section>
+    </div>
+  );
+}
+
 function GatewayList({ dashboard }: { dashboard: Dashboard }) {
   if (!dashboard.gateways.length) return <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center"><Router className="mx-auto text-slate-300" size={34} /><h3 className="mt-3 font-semibold text-slate-800">Belum ada gateway</h3><p className="mt-1 text-sm text-slate-500">Gateway akan muncul setelah akun TTLock disinkronkan.</p></div>;
   return <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{dashboard.gateways.map((gateway) => <article key={gateway.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><span className="rounded-xl bg-indigo-50 p-3 text-indigo-600"><Router size={22} /></span><StatusPill value={gateway.onlineStatus} /></div><h3 className="mt-4 font-semibold text-slate-900">{gateway.gatewayName || "Gateway TTLock"}</h3><p className="mt-1 text-sm text-slate-500">{gateway.gatewayMac || "MAC belum tersedia"}</p><div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4"><div><p className="text-xs text-slate-500">Tipe gateway</p><p className="mt-1 text-sm font-semibold text-slate-800">{gateway.gatewayVersion === "2" ? "G2" : gateway.gatewayVersion ? `Versi ${gateway.gatewayVersion}` : "—"}</p></div><div><p className="text-xs text-slate-500">Perangkat terhubung</p><p className="mt-1 text-sm font-semibold text-slate-800">{gateway.connectedDeviceCount}</p></div></div><p className="mt-3 text-xs text-slate-400">Sinkronisasi: {gateway.lastSyncedAt ? new Date(gateway.lastSyncedAt).toLocaleString("id-ID") : "Belum pernah"}</p></article>)}</div>;
@@ -236,6 +305,7 @@ export default function SmartLockIndexRoute() {
       </div>
 
       {result?.message && <div className={`flex items-start gap-2 rounded-xl border p-3 text-sm ${result.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-800"}`}>{result.ok ? <CheckCircle2 size={18} /> : <CircleAlert size={18} />}<p>{result.message}</p></div>}
+      {result && "pin" in result && result.pin && <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5"><p className="text-sm font-semibold text-emerald-800">PIN berhasil diterbitkan — salin sekarang</p><p className="mt-2 font-mono text-3xl font-bold tracking-[0.35em] text-emerald-950">{result.pin}</p><p className="mt-2 text-xs text-emerald-800">Demi keamanan, PIN hanya ditampilkan pada hasil penerbitan ini dan disimpan terenkripsi untuk proses pencabutan.</p></section>}
 
       <AccountPanel dashboard={dashboard} canManage={canManage} busy={busy} />
 
@@ -257,6 +327,7 @@ export default function SmartLockIndexRoute() {
       </>}
 
       {tab === "devices" && <DeviceList dashboard={dashboard} canManage={canManage} busy={busy} />}
+      {tab === "access" && <AccessPanel dashboard={dashboard} canManage={canManage} busy={busy} />}
       {tab === "gateways" && <GatewayList dashboard={dashboard} />}
       {tab === "activity" && <ActivityList dashboard={dashboard} />}
 
