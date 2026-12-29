@@ -369,6 +369,7 @@ export async function syncTTLockAccount(actor: SmartLockActor, accountId: string
   // Fetch cloud data before opening the database transaction. TTLock gateway calls can take
   // several seconds and must not hold an interactive Prisma transaction open.
   const gatewayDeviceLists = new Map<string, TTLockGatewayDevice[]>();
+  const successfullySyncedGateways = new Set<string>();
   for (const gateway of gateways) {
     try {
       const response = await ttlockGet<{ list?: TTLockGatewayDevice[] }>(
@@ -378,6 +379,7 @@ export async function syncTTLockAccount(actor: SmartLockActor, accountId: string
         String(gateway.gatewayId),
         Array.isArray(response.list) ? response.list : [],
       );
+      successfullySyncedGateways.add(String(gateway.gatewayId));
     } catch {
       gatewayDeviceLists.set(String(gateway.gatewayId), []);
     }
@@ -427,6 +429,13 @@ export async function syncTTLockAccount(actor: SmartLockActor, accountId: string
         },
         select: { id: true },
       });
+
+      if (successfullySyncedGateways.has(externalGatewayId)) {
+        await tx.lockDeviceGateway.updateMany({
+          where: { gatewayId: savedGateway.id },
+          data: { isConnected: false },
+        });
+      }
 
       for (const linkedDevice of gatewayDeviceLists.get(externalGatewayId) ?? []) {
         if (linkedDevice.deviceType !== 0) continue;
