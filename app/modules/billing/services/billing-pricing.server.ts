@@ -42,7 +42,7 @@ export type InitialRentCalculation = {
 
 function toPositiveIntegerAmount(value: number | string): bigint {
   const normalized = String(value).trim();
-  if (!/^\d+(\\.\d{1,2})?$/.test(normalized)) throw new Error("Nominal sewa tidak valid.");
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) throw new Error("Nominal sewa tidak valid.");
   const [whole, fraction = ""] = normalized.split(".");
   const cents = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
   if (cents < 0n) throw new Error("Nominal sewa tidak boleh negatif.");
