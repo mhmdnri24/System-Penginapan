@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateInitialRentCharge, calculateFinalCycleRentCharge } from "../app/modules/billing/services/billing-pricing.server";
+import { calculateInitialRentCharge, calculateFinalCycleRentCharge, calculateRecurringRentCharge } from "../app/modules/billing/services/billing-pricing.server";
 import { nextAnchorAfter, formatDateOnly } from "../app/modules/billing/services/billing-calendar.server";
 
 const defaults = {
@@ -73,4 +73,15 @@ test("final partial cycle is prorated without short-stay markup", () => {
 test("anchor day 31 falls back to the last day in February", () => {
   assert.equal(formatDateOnly(nextAnchorAfter("2027-02-27", 31)), "2027-02-28");
   assert.equal(formatDateOnly(nextAnchorAfter("2027-02-28", 31)), "2027-03-31");
+});
+
+test("configured rounding mode is applied to recurring rent amounts", () => {
+  assert.equal(calculateRecurringRentCharge("100.50", "HALF_UP"), 101);
+  assert.equal(calculateRecurringRentCharge("100.50", "HALF_EVEN"), 100);
+  assert.equal(calculateRecurringRentCharge("100.50", "FLOOR"), 100);
+  assert.equal(calculateRecurringRentCharge("100.50", "CEIL"), 101);
+});
+
+test("HALF_EVEN rounds an exact tie to the nearest even rupiah", () => {
+  assert.equal(calculateRecurringRentCharge("101.50", "HALF_EVEN"), 102);
 });
