@@ -47,7 +47,7 @@ export async function action({ request }: { request: Request }) {
   if (name.length < 2 || name.length > 120) {
     return data({ ok: false, message: "Nama organisasi harus terdiri dari 2 sampai 120 karakter." }, { status: 400 });
   }
-  if (email && (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) {
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return data({ ok: false, message: "Format email organisasi tidak valid." }, { status: 400 });
   }
   if (phone && phone.length > 30) {
