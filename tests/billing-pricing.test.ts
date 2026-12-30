@@ -85,3 +85,32 @@ test("configured rounding mode is applied to recurring rent amounts", () => {
 test("HALF_EVEN rounds an exact tie to the nearest even rupiah", () => {
   assert.equal(calculateRecurringRentCharge("101.50", "HALF_EVEN"), 102);
 });
+
+test("initial rent calculation applies configured rounding mode", () => {
+  const input = {
+    ...defaults,
+    monthlyRent: "100.50",
+    startDate: "2027-01-28",
+    shortStayPricingMode: "none" as const,
+    minimumChargeDays: 1,
+    shortStayMaxDays: 7,
+  };
+  assert.equal(calculateInitialRentCharge({ ...input, roundingMode: "HALF_UP" }).totalRentCharge, 101);
+  assert.equal(calculateInitialRentCharge({ ...input, roundingMode: "HALF_EVEN" }).totalRentCharge, 100);
+  assert.equal(calculateInitialRentCharge({ ...input, roundingMode: "FLOOR" }).totalRentCharge, 100);
+  assert.equal(calculateInitialRentCharge({ ...input, roundingMode: "CEIL" }).totalRentCharge, 101);
+});
+
+test("final-cycle rent calculation applies configured rounding mode", () => {
+  const input = {
+    monthlyRent: "100.50",
+    periodStart: "2027-01-28",
+    periodEndExclusive: "2027-02-28",
+    billingAnchorDay: 28,
+    prorataMethod: "actual_calendar_days" as const,
+  };
+  assert.equal(calculateFinalCycleRentCharge({ ...input, roundingMode: "HALF_UP" }).amount, 101);
+  assert.equal(calculateFinalCycleRentCharge({ ...input, roundingMode: "HALF_EVEN" }).amount, 100);
+  assert.equal(calculateFinalCycleRentCharge({ ...input, roundingMode: "FLOOR" }).amount, 100);
+  assert.equal(calculateFinalCycleRentCharge({ ...input, roundingMode: "CEIL" }).amount, 101);
+});
