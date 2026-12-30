@@ -13,7 +13,7 @@ export const LATE_FEE_TYPE_VALUES = ["fixed", "percent"] as const;
 const nonNegativeDecimalString = z
   .union([z.string(), z.number()])
   .transform((value) => String(value).trim())
-  .refine((value) => /^\\d+(\\.\\d{1,3})?$/.test(value), "Format angka desimal tidak valid")
+  .refine((value) => /^\d+(\\.\d{1,3})?$/.test(value), "Format angka desimal tidak valid")
   .refine((value) => Number(value) >= 0, "Nilai tidak boleh negatif");
 
 const validTimezone = z.string().trim().min(1).max(64).refine((value) => {
