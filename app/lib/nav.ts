@@ -120,7 +120,7 @@ export const navItems: NavItem[] = [
   },
   {
     to: "/pengaturan/integrasi",
-    label: "Integrasi Pembayaran",
+    label: "Pengaturan Integrasi",
     permission: "integrations.manage",
     icon: "M4 7h16M4 12h16M4 17h16M8 4v6M16 14v6",
   },
