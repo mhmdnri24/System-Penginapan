@@ -107,6 +107,12 @@ export const navItems: NavItem[] = [
     icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",
   },
   {
+    to: "/pengaturan/organisasi",
+    label: "Pengaturan Organisasi",
+    permission: "settings.manage",
+    icon: "M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 9h.01M15 9h.01",
+  },
+  {
     to: "/pengaturan/billing",
     label: "Tarif & Billing",
     permission: "billing_settings.manage",
