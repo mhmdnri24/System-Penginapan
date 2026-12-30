@@ -33,12 +33,24 @@ export async function loader({ request }: { request: Request }) {
     return { properties, property: null, settings: propertySettingsSchema.parse({}), rooms: [], canManage: auth.permissions.includes("billing_settings.manage") };
   }
 
+  const pageSize = 10;
+  const totalRooms = await prisma.room.count({
+    where: { floor: { building: { propertyId: property.id } } },
+  });
+  const totalPages = Math.max(1, Math.ceil(totalRooms / pageSize));
+  const requestedPage = Number.parseInt(url.searchParams.get("page") ?? "1", 10);
+  const page = Number.isFinite(requestedPage)
+    ? Math.min(Math.max(requestedPage, 1), totalPages)
+    : 1;
+
   const [settings, rooms] = await Promise.all([
     prisma.propertySetting.findUnique({ where: { propertyId: property.id } }),
     prisma.room.findMany({
       where: { floor: { building: { propertyId: property.id } } },
       include: { roomType: true, floor: { include: { building: true } } },
       orderBy: [{ floor: { building: { name: "asc" } } }, { code: "asc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
     }),
   ]);
 
@@ -56,6 +68,14 @@ export async function loader({ request }: { request: Request }) {
       depositAmount: Number(room.depositAmount),
       status: room.status,
     })),
+    pagination: {
+      page,
+      pageSize,
+      totalRooms,
+      totalPages,
+      from: totalRooms === 0 ? 0 : (page - 1) * pageSize + 1,
+      to: Math.min(page * pageSize, totalRooms),
+    },
     canManage: auth.permissions.includes("billing_settings.manage"),
   };
 }
@@ -299,6 +319,30 @@ export default function BillingSettingsRoute() {
                   {!loaded.rooms.length && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">Belum ada kamar pada properti ini.</td></tr>}
                 </tbody>
               </table>
+            </div>
+            <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-slate-500">
+                Menampilkan {loaded.pagination.from}–{loaded.pagination.to} dari {loaded.pagination.totalRooms} kamar
+              </p>
+              <nav aria-label="Navigasi halaman tarif kamar" className="flex items-center gap-2">
+                <Link
+                  to={`?propertyId=${encodeURIComponent(loaded.property.id)}&page=${Math.max(1, loaded.pagination.page - 1)}`}
+                  aria-disabled={loaded.pagination.page <= 1}
+                  className={`rounded-full border px-3 py-2 text-xs font-semibold ${loaded.pagination.page <= 1 ? "pointer-events-none border-slate-100 text-slate-300" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+                >
+                  Sebelumnya
+                </Link>
+                <span className="min-w-20 text-center text-xs font-semibold text-slate-600">
+                  Halaman {loaded.pagination.page} / {loaded.pagination.totalPages}
+                </span>
+                <Link
+                  to={`?propertyId=${encodeURIComponent(loaded.property.id)}&page=${Math.min(loaded.pagination.totalPages, loaded.pagination.page + 1)}`}
+                  aria-disabled={loaded.pagination.page >= loaded.pagination.totalPages}
+                  className={`rounded-full border px-3 py-2 text-xs font-semibold ${loaded.pagination.page >= loaded.pagination.totalPages ? "pointer-events-none border-slate-100 text-slate-300" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+                >
+                  Berikutnya
+                </Link>
+              </nav>
             </div>
             <p className="text-xs text-slate-500">Perubahan tarif master tidak mengubah nilai rental yang sudah disepakati pada kontrak aktif.</p>
           </section>
