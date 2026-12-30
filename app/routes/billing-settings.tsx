@@ -20,7 +20,7 @@ function actor(request: Request, auth: { organization: { id: string }; user: { i
 }
 
 export async function loader({ request }: { request: Request }) {
-  const auth = await requirePermission(request, "billing_settings.view");
+  const auth = await requirePermission(request, "billing_settings.manage");
   const url = new URL(request.url);
   const properties = await prisma.property.findMany({
     where: { organizationId: auth.organization.id },
@@ -73,6 +73,8 @@ export async function action({ request }: { request: Request }) {
         timezone: String(form.get("timezone") ?? "Asia/Jakarta"),
         gracePeriodDays: form.get("gracePeriodDays"),
         autoSuspendAccess: form.get("autoSuspendAccess") === "on",
+        invoiceGenerationDay: form.get("invoiceGenerationDay"),
+        defaultDueDay: form.get("defaultDueDay"),
         billingAnchorDay: form.get("billingAnchorDay"),
         invoiceGenerationOffsetDays: form.get("invoiceGenerationOffsetDays"),
         defaultDueOffsetDays: form.get("defaultDueOffsetDays"),
@@ -180,6 +182,8 @@ export default function BillingSettingsRoute() {
             <Form method="post" className="space-y-6">
               <input type="hidden" name="intent" value="save-settings" />
               <input type="hidden" name="propertyId" value={loaded.property.id} />
+              <input type="hidden" name="invoiceGenerationDay" value={s.invoiceGenerationDay} />
+              <input type="hidden" name="defaultDueDay" value={s.defaultDueDay} />
 
               <div className="space-y-3">
                 <h3 className="text-sm font-bold text-slate-800">Kalender & jatuh tempo</h3>
