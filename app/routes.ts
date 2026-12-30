@@ -48,7 +48,7 @@ export default [
     route("pengaturan/billing", "routes/billing-settings.tsx", {
       id: "billing-settings",
     }),
-    route("pengaturan/integrasi", "routes/placeholder.tsx", {
+    route("pengaturan/integrasi", "routes/integration-settings.tsx", {
       id: "payment-integrations",
     }),
 
