@@ -1,6 +1,6 @@
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
 import { Buffer } from "node:buffer";
-import { Activity, AlertTriangle, CheckCircle2, Cloud, CreditCard, ExternalLink, LockKeyhole, RefreshCw, ShieldCheck, Webhook, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CreditCard, ExternalLink, LockKeyhole, RefreshCw, ShieldCheck, Webhook, XCircle } from "lucide-react";
 import { requirePermission } from "../lib/auth.server";
 import { prisma } from "../lib/db.server";
 import { syncTTLockAccount, SmartLockDomainError } from "../modules/smart-lock/services/smart-lock-service.server";
@@ -22,7 +22,6 @@ function hasValue(name: string) {
 export async function loader({ request }: { request: Request }) {
   const auth = await requirePermission(request, "integrations.manage");
   const account = await prisma.lockAccount.findFirst({
-    prisma.lockAccount.findFirst({
       where: { organizationId: auth.organization.id, provider: { code: "TTLOCK" } },
       include: {
         _count: { select: { devices: true, gateways: true } },
