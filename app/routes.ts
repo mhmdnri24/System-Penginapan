@@ -44,7 +44,7 @@ export default [
     route("tagihan", "routes/placeholder.tsx", { id: "tagihan" }),
     route("utilitas", "routes/utilities/utilities._index.tsx", { id: "utilitas" }),
     route("smart-lock", "routes/smart-lock/smart-lock._index.tsx", { id: "smart-lock" }),
-    route("pengaturan/billing", "routes/placeholder.tsx", {
+    route("pengaturan/billing", "routes/billing-settings.tsx", {
       id: "billing-settings",
     }),
     route("pengaturan/integrasi", "routes/placeholder.tsx", {
