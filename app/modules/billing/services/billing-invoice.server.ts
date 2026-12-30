@@ -28,12 +28,12 @@ function invoiceNumber(prefix = "INV") {
 function dueOffsetFromSnapshot(snapshot: unknown, fallback: number) {
   if (snapshot && typeof snapshot === "object" && "defaultDueOffsetDays" in snapshot) {
     const value = (snapshot as { defaultDueOffsetDays?: unknown }).defaultDueOffsetDays;
-    if (typeof value === "number" && Number.isInteger(value) && value >= 0) return value;
+    if (typeof value === "number" && Number.isInteger(value) && value >= -15 && value <= 30) return value;
   }
   return fallback;
 }
 
-function snapshotFromRental(rental: {
+function roundingModeFromSnapshot(snapshot: unknown): RoundingMode {\n  if (snapshot && typeof snapshot === "object" && "roundingMode" in snapshot) {\n    const value = (snapshot as { roundingMode?: unknown }).roundingMode;\n    if (value === "HALF_UP" || value === "HALF_EVEN" || value === "FLOOR" || value === "CEIL") return value;\n  }\n  return "HALF_UP";\n}\n\nfunction snapshotFromRental(rental: {
   billingAnchorDay: number;
   prorataMethod: string;
   shortStayPricingMode: string;
@@ -253,7 +253,7 @@ export async function generateRecurringInvoice(rentalId: string, billingDate: st
           prorataMethod: rental.prorataMethod,
         })
       : null;
-    const monthlyRent = finalCalculation?.amount ?? calculateRecurringRentCharge(rental.rentalPrice.toString());
+    const monthlyRent = finalCalculation?.amount ?? calculateRecurringRentCharge(rental.rentalPrice.toString(), roundingModeFromSnapshot(rental.billingSnapshot));
     const dueOffset = dueOffsetFromSnapshot(rental.billingSnapshot, rental.property.settings?.defaultDueOffsetDays ?? 0);
     return tx.invoice.create({
       data: {
