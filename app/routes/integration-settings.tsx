@@ -1,4 +1,5 @@
 import { data, Form, Link, useActionData, useLoaderData, useNavigation } from "react-router";
+import { Buffer } from "node:buffer";
 import { Activity, AlertTriangle, CheckCircle2, Cloud, CreditCard, ExternalLink, LockKeyhole, RefreshCw, ShieldCheck, Webhook, XCircle } from "lucide-react";
 import { requirePermission } from "../lib/auth.server";
 import { prisma } from "../lib/db.server";
@@ -20,19 +21,19 @@ function hasValue(name: string) {
 
 export async function loader({ request }: { request: Request }) {
   const auth = await requirePermission(request, "integrations.manage");
-  const [account, gatewayTransactions] = await Promise.all([
+  const account = await prisma.lockAccount.findFirst({
     prisma.lockAccount.findFirst({
       where: { organizationId: auth.organization.id, provider: { code: "TTLOCK" } },
       include: {
         _count: { select: { devices: true, gateways: true } },
       },
       orderBy: { createdAt: "desc" },
-    }),
-    prisma.paymentGatewayTransaction.count({
-      where: { provider: "midtrans" },
-    }).catch(() => 0),
-  ]);
+    });
 
+  const ttlockClientConfigured = hasValue("TTLOCK_CLIENT_ID") && hasValue("TTLOCK_CLIENT_SECRET");
+  const ttlockApiConfigured = (() => { try { const url = new URL(process.env.TTLOCK_API_BASE_URL ?? ""); return url.protocol === "https:"; } catch { return false; } })();
+  const encryptionKey = process.env.TTLOCK_TOKEN_ENCRYPTION_KEY;
+  const ttlockEncryptionConfigured = Boolean(encryptionKey && Buffer.from(encryptionKey, "base64").length === 32);
   const ttlockConfigured = isTTLockConfigured();
   const midtrans = {
     serverKey: hasValue("MIDTRANS_SERVER_KEY"),
@@ -45,6 +46,9 @@ export async function loader({ request }: { request: Request }) {
   return {
     ttlock: {
       configured: ttlockConfigured,
+      clientConfigured: ttlockClientConfigured,
+      apiConfigured: ttlockApiConfigured,
+      encryptionConfigured: ttlockEncryptionConfigured,
       account: account ? {
         id: account.id,
         accountName: account.accountName,
@@ -59,7 +63,6 @@ export async function loader({ request }: { request: Request }) {
     midtrans: {
       ...midtrans,
       configured: midtrans.serverKey && midtrans.clientKey && midtrans.signatureSecret,
-      transactionCount: gatewayTransactions,
     },
     endpoints: {
       midtrans: new URL("/api/webhooks/midtrans", request.url).toString(),
@@ -158,9 +161,9 @@ export default function IntegrationSettingsRoute() {
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${ttlock.configured ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>{ttlock.configured ? "Server siap" : "Belum siap"}</span>
           </div>
           <div className="px-5">
-            <ConfigItem label="OAuth Client ID & Secret" ready={ttlock.configured} detail="Kredensial aplikasi TTLock tersimpan di environment server." />
-            <ConfigItem label="API Base URL (HTTPS)" ready={ttlock.configured} detail="Alamat API harus menggunakan HTTPS." />
-            <ConfigItem label="Token encryption key" ready={ttlock.configured} detail="Kunci enkripsi token harus valid 32 byte dalam format Base64." />
+            <ConfigItem label="OAuth Client ID & Secret" ready={ttlock.clientConfigured} detail="Kredensial aplikasi TTLock tersimpan di environment server." />
+            <ConfigItem label="API Base URL (HTTPS)" ready={ttlock.apiConfigured} detail="Alamat API harus menggunakan HTTPS." />
+            <ConfigItem label="Token encryption key" ready={ttlock.encryptionConfigured} detail="Kunci enkripsi token harus valid 32 byte dalam format Base64." />
             <div className="border-t border-slate-100 py-3">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-sm font-semibold text-slate-800">Akun TTLock organisasi</p>
