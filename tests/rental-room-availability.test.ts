@@ -33,6 +33,15 @@ test("overlapping occupancy that reaches capacity is reported as unavailable", (
   assert.deepEqual(result, { occupiedResidents: 2, remainingCapacity: 0, capacity: 2, available: false });
 });
 
+test("simultaneous active rentals are added at their shared dates", () => {
+  const overlappingPeriods = [
+    { startDate: "2027-01-01", endDate: "2027-01-15", occupiedResidents: 2 },
+    { startDate: "2027-01-05", endDate: "2027-01-20", occupiedResidents: 1 },
+  ];
+  const result = calculateRoomAvailability(overlappingPeriods, "2027-01-01", "2027-01-20", 3);
+  assert.deepEqual(result, { occupiedResidents: 3, remainingCapacity: 0, capacity: 3, available: false });
+});
+
 test("invalid dates, reversed ranges, and invalid capacities return no availability result", () => {
   assert.equal(calculateRoomAvailability(periods, "2027-02-30", "", 2), null);
   assert.equal(calculateRoomAvailability(periods, "2027-01-10", "2027-01-09", 2), null);
