@@ -12,6 +12,9 @@ CREATE TABLE "rental_deposit_receipts" (
   "receivedAt" DATE NOT NULL,
   "notes" VARCHAR(500),
   "recordedById" UUID NOT NULL,
+  "voidedById" UUID,
+  "voidedAt" TIMESTAMPTZ(6),
+  "voidReason" VARCHAR(500),
   "createdAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "rental_deposit_receipts_pkey" PRIMARY KEY ("id")
 );
@@ -62,7 +65,8 @@ CREATE INDEX "rental_deposit_deductions_settlementId_idx" ON "rental_deposit_ded
 ALTER TABLE "rental_deposit_receipts"
   ADD CONSTRAINT "rental_deposit_receipts_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   ADD CONSTRAINT "rental_deposit_receipts_rentalId_fkey" FOREIGN KEY ("rentalId") REFERENCES "rentals"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-  ADD CONSTRAINT "rental_deposit_receipts_recordedById_fkey" FOREIGN KEY ("recordedById") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+  ADD CONSTRAINT "rental_deposit_receipts_recordedById_fkey" FOREIGN KEY ("recordedById") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  ADD CONSTRAINT "rental_deposit_receipts_voidedById_fkey" FOREIGN KEY ("voidedById") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "rental_deposit_settlements"
   ADD CONSTRAINT "rental_deposit_settlements_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
