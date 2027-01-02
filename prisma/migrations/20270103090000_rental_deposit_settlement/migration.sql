@@ -9,7 +9,7 @@ CREATE TABLE "rental_deposit_receipts" (
   "amount" DECIMAL(15,2) NOT NULL,
   "method" "PaymentMethodType" NOT NULL,
   "referenceNumber" VARCHAR(120),
-  "receivedAt" TIMESTAMPTZ(6) NOT NULL,
+  "receivedAt" DATE NOT NULL,
   "notes" VARCHAR(500),
   "recordedById" UUID NOT NULL,
   "createdAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
