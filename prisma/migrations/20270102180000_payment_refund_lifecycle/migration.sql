@@ -47,3 +47,5 @@ ALTER TABLE "refund_requests" ADD CONSTRAINT "refund_requests_requestedById_fkey
   FOREIGN KEY ("requestedById") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "refund_requests" ADD CONSTRAINT "refund_requests_approvedById_fkey"
   FOREIGN KEY ("approvedById") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "refund_requests" ADD CONSTRAINT "refund_requests_amount_positive_check" CHECK ("amount" > 0);
