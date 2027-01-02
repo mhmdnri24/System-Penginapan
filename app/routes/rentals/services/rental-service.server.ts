@@ -285,3 +285,16 @@ export async function getRentalActivity(actor: RentalActor, rentalId: string) {
     include: { user: { select: { name: true } } },
   });
 }
+
+export async function cancelDraftRental(actor: RentalActor, rentalId: string) {
+  const rental = await prisma.rental.findFirst({
+    where: { id: rentalId, organizationId: actor.organizationId },
+    select: { id: true, rentalCode: true, status: true },
+  });
+  if (!rental) throw new Response("Data sewa tidak ditemukan.", { status: 404 });
+  if (rental.status !== "draft") throw new Error("Hanya draft yang dapat dibatalkan.");
+  await prisma.$transaction(async (tx) => {
+    await tx.rental.update({ where: { id: rentalId }, data: { status: "cancelled" } });
+    await logRental(tx, actor, "rental.cancelled", rentalId, `Membatalkan draft sewa ${rental.rentalCode}`);
+  });
+}
