@@ -4,7 +4,7 @@ import { calculateLateFee, type LateFeeType as FeeType } from "./late-fee-calcul
 
 function cents(value: { toString(): string } | string | number): number {
   const raw = typeof value === "object" ? value.toString() : String(value);
-  if (!/^\\d+(\\.\\d{1,2})?$/.test(raw)) throw new Error("Nominal tidak valid.");
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) throw new Error("Nominal tidak valid.");
   const [whole, fraction = ""] = raw.split(".");
   return Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
 }
