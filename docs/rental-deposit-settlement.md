@@ -9,7 +9,7 @@ Track cash deposit receipts separately from the contractual deposit amount. `Ren
 - Staff records each deposit receipt against an active, expired, or terminated rental.
 - Amounts use exact two-decimal arithmetic and the cumulative receipt total cannot exceed the contractual deposit.
 - Non-cash receipts require an external reference. External references are unique per organization and method.
-- A receipt is immutable. Its idempotency key prevents a repeated form submission from creating a duplicate.
+- A receipt cannot be edited or deleted. Incorrect entries are voided with a mandatory reason and actor; voided receipts remain visible in history but are excluded from balances. Its idempotency key prevents a repeated form submission from creating a duplicate.
 - New receipts are locked while a settlement is pending approval, approved, or paid. A rejected settlement may be corrected and resubmitted.
 
 ## Settlement workflow
