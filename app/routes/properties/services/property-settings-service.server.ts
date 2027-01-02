@@ -29,8 +29,6 @@ export async function updatePropertySettings(
         timezone: settings.timezone,
         gracePeriodDays: settings.gracePeriodDays,
         autoSuspendAccess: settings.autoSuspendAccess,
-        invoiceGenerationDay: settings.invoiceGenerationDay,
-        defaultDueDay: settings.defaultDueDay,
         billingAnchorDay: settings.billingAnchorDay,
         invoiceGenerationOffsetDays: settings.invoiceGenerationOffsetDays,
         defaultDueOffsetDays: settings.defaultDueOffsetDays,
