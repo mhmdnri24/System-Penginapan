@@ -95,6 +95,9 @@ export async function recordRentalDepositReceipt(input: {
   assertMethod(input.method);
   if (!input.idempotencyKey || input.idempotencyKey.length > 120) throw new Error("Kunci idempotensi tidak valid.");
   if (input.referenceNumber && input.referenceNumber.length > 120) throw new Error("Nomor referensi maksimal 120 karakter.");
+  if (input.method !== "cash" && input.method !== "other" && !input.referenceNumber?.trim()) {
+    throw new Error("Nomor referensi transaksi wajib diisi untuk metode non-tunai.");
+  }
   if (input.notes && input.notes.length > 500) throw new Error("Catatan maksimal 500 karakter.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.receivedAt)) throw new Error("Tanggal penerimaan deposit tidak valid.");
   const receivedAt = new Date(input.receivedAt + "T00:00:00.000Z");
@@ -121,6 +124,12 @@ export async function recordRentalDepositReceipt(input: {
     if (!rental || !["active", "expired", "terminated"].includes(rental.status)) throw new Error("Kontrak tidak ditemukan atau belum aktif.");
     const settlement = await tx.rentalDepositSettlement.findUnique({ where: { rentalId: rental.id } });
     if (settlement && settlement.status !== "rejected") throw new Error("Penerimaan deposit dikunci setelah settlement diajukan. Tolak settlement terlebih dahulu jika perlu koreksi.");
+    if (input.referenceNumber?.trim()) {
+      const duplicateReference = await tx.rentalDepositReceipt.findFirst({
+        where: { organizationId: input.organizationId, method: input.method, referenceNumber: input.referenceNumber.trim() },
+      });
+      if (duplicateReference) throw new Error("Nomor referensi transaksi sudah pernah dicatat sebagai penerimaan deposit.");
+    }
     const receipts = await tx.rentalDepositReceipt.findMany({ where: { rentalId: rental.id }, select: { amount: true } });
     const receivedBefore = receipts.reduce((sum, receipt) => sum + amountCents(receipt.amount), 0n);
     if (receivedBefore + cents > amountCents(rental.depositAmount)) throw new Error("Total penerimaan akan melebihi nilai deposit pada kontrak.");
