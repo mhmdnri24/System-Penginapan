@@ -44,6 +44,21 @@ function dateAtAnchor(year: number, monthIndex: number, anchorDay: number): Date
   return new Date(Date.UTC(year, monthIndex, Math.min(anchorDay, lastDay)));
 }
 
+/** Returns the anchor date that is due for invoice generation on runDate, or null. */
+export function scheduledBillingAnchor(
+  runDate: string | Date,
+  anchorDay: number,
+  generationOffsetDays: number,
+): Date | null {
+  if (!Number.isInteger(generationOffsetDays) || generationOffsetDays < 0 || generationOffsetDays > 30) {
+    throw new Error("Invoice generation offset harus berupa angka 0 sampai 30.");
+  }
+  const date = parseDateOnly(runDate);
+  const anchor = nextAnchorAfter(addDays(date, -1), anchorDay);
+  const daysUntilAnchor = Math.round((anchor.getTime() - date.getTime()) / DAY_MS);
+  return daysUntilAnchor === generationOffsetDays ? anchor : null;
+}
+
 /** Returns the first anchor date strictly later than `value`. */
 export function nextAnchorAfter(value: string | Date, anchorDay: number): Date {
   const date = parseDateOnly(value);
