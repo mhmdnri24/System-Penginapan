@@ -320,7 +320,7 @@ export async function cancelDraftRental(actor: RentalActor, rentalId: string) {
 
 
 const terminationSchema = z.object({
-  effectiveDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/, "Tanggal efektif terminasi tidak valid."),
+  effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal efektif terminasi tidak valid."),
   reason: z.string().trim().min(5, "Alasan terminasi minimal 5 karakter.").max(500, "Alasan terminasi maksimal 500 karakter."),
 });
 
