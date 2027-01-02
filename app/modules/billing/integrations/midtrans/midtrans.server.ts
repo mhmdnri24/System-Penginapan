@@ -53,7 +53,7 @@ function toMinorAmount(value: number | string) {
 
 function parseMidtransExpiry(value?: string) {
   if (!value) return undefined;
-  const normalized = value.includes("T") || /[+-]\\d{2}:?\\d{2}$/.test(value)
+  const normalized = value.includes("T") || /[+-]\d{2}:?\d{2}$/.test(value)
     ? value
     : `${value.replace(" ", "T")}+07:00`;
   const date = new Date(normalized);
