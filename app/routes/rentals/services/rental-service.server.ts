@@ -182,7 +182,11 @@ export async function saveRental(actor: RentalActor, rawInput: unknown, rentalId
   const input = rentalInputSchema.parse(rawInput);
   const start = dateOnly(input.startDate);
   const end = input.endDate ? dateOnly(input.endDate) : null;
-  if (!Number.isFinite(start.getTime()) || (end && !Number.isFinite(end.getTime()))) {
+  if (
+    !Number.isFinite(start.getTime()) ||
+    dateText(start) !== input.startDate ||
+    (end && (!Number.isFinite(end.getTime()) || dateText(end) !== input.endDate))
+  ) {
     throw new Error("Tanggal sewa tidak valid.");
   }
   if (end && end <= start) throw new Error("Tanggal akhir sewa harus setelah tanggal mulai.");
