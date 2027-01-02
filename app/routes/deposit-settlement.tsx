@@ -1,0 +1,150 @@
+import { randomUUID } from "node:crypto";
+import { data, Form, redirect, useActionData } from "react-router";
+import { PageHeader } from "../components/page-header";
+import { Badge, Button, Card } from "../components/ui";
+import { requirePermission, requireAnyPermission } from "../lib/auth.server";
+import { recordRentalDepositReceipt, submitRentalDepositSettlement, decideRentalDepositSettlement, completeRentalDepositSettlement, listRentalDepositSettlements } from "./rentals/services/rental-deposit-settlement.server";
+import type { Route } from "./+types/deposit-settlement";
+
+const methods = [
+  ["cash", "Tunai"], ["bank_transfer", "Transfer bank"], ["virtual_account", "Virtual account"],
+  ["ewallet", "E-wallet"], ["qris", "QRIS"], ["midtrans", "Midtrans"], ["other", "Lainnya"],
+] as const;
+const methodLabel = Object.fromEntries(methods) as Record<string, string>;
+function money(value: string | number) {
+  return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(value));
+}
+function localDateTimeInput() {
+  return new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+export async function loader({ request }: Route.LoaderArgs) {
+  const auth = await requireAnyPermission(request, ["deposits.view", "deposits.manage", "deposits.approve"]);
+  return {
+    rentals: await listRentalDepositSettlements(auth.organization.id),
+    canManage: auth.permissions.includes("deposits.manage"),
+    canApprove: auth.permissions.includes("deposits.approve"),
+    currentUserId: auth.user.id,
+  };
+}
+
+export async function action({ request }: Route.ActionArgs) {
+  const form = await request.formData();
+  const intent = String(form.get("intent") ?? "");
+  const ipAddress = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  const userAgent = request.headers.get("user-agent");
+  try {
+    if (intent === "receipt") {
+      const auth = await requirePermission(request, "deposits.manage");
+      await recordRentalDepositReceipt({
+        organizationId: auth.organization.id, rentalId: String(form.get("rentalId") ?? ""),
+        recordedById: auth.user.id, amount: String(form.get("amount") ?? ""),
+        method: String(form.get("method") ?? ""), referenceNumber: String(form.get("referenceNumber") ?? ""),
+        receivedAt: String(form.get("receivedAt") ?? ""), notes: String(form.get("notes") ?? ""),
+        idempotencyKey: String(form.get("idempotencyKey") ?? ""), ipAddress, userAgent,
+      });
+    } else if (intent === "submit") {
+      const auth = await requirePermission(request, "deposits.manage");
+      const amount = String(form.get("deductionAmount") ?? "").trim();
+      const deductions = amount ? [{
+        category: String(form.get("deductionCategory") ?? "other"),
+        description: String(form.get("deductionDescription") ?? ""),
+        amount,
+      }] : [];
+      await submitRentalDepositSettlement({
+        organizationId: auth.organization.id, rentalId: String(form.get("rentalId") ?? ""),
+        requestedById: auth.user.id, deductions, notes: String(form.get("notes") ?? ""), ipAddress, userAgent,
+      });
+    } else if (intent === "approve" || intent === "reject") {
+      const auth = await requirePermission(request, "deposits.approve");
+      await decideRentalDepositSettlement({
+        organizationId: auth.organization.id, settlementId: String(form.get("settlementId") ?? ""),
+        approverId: auth.user.id, decision: intent,
+        reason: String(form.get("reason") ?? ""), ipAddress, userAgent,
+      });
+    } else if (intent === "paid") {
+      const auth = await requirePermission(request, "deposits.manage");
+      await completeRentalDepositSettlement({
+        organizationId: auth.organization.id, settlementId: String(form.get("settlementId") ?? ""),
+        paidById: auth.user.id, method: String(form.get("method") ?? "") || undefined,
+        reference: String(form.get("reference") ?? ""), ipAddress, userAgent,
+      });
+    } else {
+      return data({ error: "Aksi deposit tidak dikenal." }, { status: 400 });
+    }
+  } catch (error) {
+    return data({ error: error instanceof Error ? error.message : "Proses deposit gagal." }, { status: 400 });
+  }
+  return redirect("/deposit-settlement");
+}
+
+export default function DepositSettlementPage({ loaderData }: Route.ComponentProps) {
+  const { rentals, canManage, canApprove, currentUserId } = loaderData;
+  const actionData = useActionData<typeof action>();
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Deposit & Settlement" description="Catat deposit yang benar-benar diterima, ajukan potongan, setujui, dan catat pengembalian saldo deposit." />
+      {actionData?.error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionData.error}</div>}
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        Nilai deposit kontrak bukan bukti penerimaan uang. Hanya kuitansi penerimaan yang dicatat di halaman ini yang masuk ke perhitungan settlement. Pencatatan ini belum otomatis merekonsiliasi alokasi pembayaran invoice.
+      </div>
+      {rentals.length === 0 ? <Card><p className="py-8 text-center text-sm text-stone-500">Belum ada kontrak dengan nilai deposit.</p></Card> : rentals.map((rental) => {
+        const settlement = rental.settlement;
+        const received = Number(rental.receivedAmount);
+        const contracted = Number(rental.contractedDeposit);
+        const canRecord = canManage && (!settlement || settlement.status === "rejected") && rental.status !== "draft" && rental.status !== "cancelled";
+        const canSubmit = canManage && ["terminated", "expired"].includes(rental.status) && (!settlement || settlement.status === "rejected") && received > 0;
+        return (
+          <Card key={rental.id} className="space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><h2 className="font-bold text-stone-900">{rental.code}</h2><p className="mt-1 text-sm text-stone-500">{rental.resident} · {rental.property} / {rental.room}</p><p className="mt-1 text-xs text-stone-400">Status kontrak: {rental.status}</p></div>
+              <Badge tone={settlement?.status === "paid" ? "mint" : settlement?.status === "pending_approval" ? "peach" : settlement?.status === "rejected" ? "blush" : "neutral"}>{settlement?.status ? settlement.status.replaceAll("_", " ") : "Belum settlement"}</Badge>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl bg-stone-50 p-3"><p className="text-xs text-stone-500">Deposit kontrak</p><p className="mt-1 font-bold">{money(rental.contractedDeposit)}</p></div>
+              <div className="rounded-xl bg-stone-50 p-3"><p className="text-xs text-stone-500">Deposit diterima</p><p className="mt-1 font-bold">{money(rental.receivedAmount)}</p></div>
+              <div className="rounded-xl bg-stone-50 p-3"><p className="text-xs text-stone-500">Belum diterima</p><p className="mt-1 font-bold">{money(Math.max(0, contracted - received))}</p></div>
+            </div>
+            {rental.receipts.length > 0 && <div><h3 className="mb-2 text-sm font-semibold">Riwayat penerimaan</h3><div className="space-y-2">{rental.receipts.map((receipt) => <div key={receipt.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-stone-100 p-3 text-sm"><div><p className="font-semibold">{receipt.number} · {money(receipt.amount)}</p><p className="text-xs text-stone-500">{methodLabel[receipt.method] ?? receipt.method} · {receipt.reference ?? "Tanpa referensi"} · {new Date(receipt.receivedAt).toLocaleString("id-ID")}</p>{receipt.notes && <p className="text-xs text-stone-500">{receipt.notes}</p>}</div></div>)}</div></div>}
+            {canRecord && <details className="rounded-xl border border-stone-200 p-4"><summary className="cursor-pointer text-sm font-semibold">Catat penerimaan deposit</summary>
+              <Form method="post" className="mt-3 grid gap-3 sm:grid-cols-2">
+                <input type="hidden" name="intent" value="receipt"/><input type="hidden" name="rentalId" value={rental.id}/><input type="hidden" name="idempotencyKey" value={randomUUID()}/>
+                <label className="text-xs text-stone-600">Nominal diterima<input name="amount" type="number" min="1" step="0.01" max={Math.max(0, contracted - received)} required className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                <label className="text-xs text-stone-600">Metode<select name="method" required className="mt-1 w-full rounded-xl border px-3 py-2 text-sm">{methods.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label className="text-xs text-stone-600">Tanggal diterima<input name="receivedAt" type="datetime-local" defaultValue={localDateTimeInput()} required className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                <label className="text-xs text-stone-600">Nomor referensi / bukti<input name="referenceNumber" maxLength={120} className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" placeholder="Nomor transfer / kuitansi"/></label>
+                <label className="text-xs text-stone-600 sm:col-span-2">Catatan<input name="notes" maxLength={500} className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                <div className="sm:col-span-2"><Button type="submit">Simpan kuitansi deposit</Button></div>
+              </Form>
+            </details>}
+            {canSubmit && <details className="rounded-xl border border-stone-200 p-4"><summary className="cursor-pointer text-sm font-semibold">{settlement ? "Ajukan ulang settlement" : "Ajukan settlement deposit"}</summary>
+              <Form method="post" className="mt-3 grid gap-3 sm:grid-cols-2">
+                <input type="hidden" name="intent" value="submit"/><input type="hidden" name="rentalId" value={rental.id}/>
+                <p className="text-sm sm:col-span-2">Deposit diterima: <strong>{money(rental.receivedAmount)}</strong>. Masukkan potongan yang telah diperiksa. Kosongkan nominal jika tidak ada potongan.</p>
+                <label className="text-xs text-stone-600">Kategori potongan<input name="deductionCategory" maxLength={60} placeholder="Kerusakan / tagihan" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                <label className="text-xs text-stone-600">Nominal potongan<input name="deductionAmount" type="number" min="0.01" step="0.01" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                <label className="text-xs text-stone-600 sm:col-span-2">Uraian potongan<input name="deductionDescription" maxLength={500} placeholder="Alasan dan rincian potongan" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                <label className="text-xs text-stone-600 sm:col-span-2">Catatan pengajuan<input name="notes" maxLength={500} className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                <div className="sm:col-span-2"><Button type="submit">Kirim untuk persetujuan</Button></div>
+              </Form>
+              {settlement?.status === "rejected" && <p className="mt-2 text-xs text-rose-600">Ditolak: {settlement.rejectionReason}</p>}
+            </details>}
+            {settlement && <div className="rounded-xl border border-stone-200 p-4">
+              <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-semibold">{settlement.number}</h3><p className="mt-1 text-xs text-stone-500">Diajukan oleh {settlement.requestedBy}{settlement.approvedBy ? ` · Diproses oleh ${settlement.approvedBy}` : ""}</p></div><Badge tone={settlement.status === "paid" ? "mint" : settlement.status === "rejected" ? "blush" : "neutral"}>{settlement.status.replaceAll("_", " ")}</Badge></div>
+              <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3"><p>Diterima: <strong>{money(settlement.receivedAmount)}</strong></p><p>Potongan: <strong>{money(settlement.deductionTotal)}</strong></p><p>Pengembalian: <strong>{money(settlement.refundAmount)}</strong></p></div>
+              {settlement.deductions.length > 0 && <ul className="mt-3 space-y-1 text-xs text-stone-600">{settlement.deductions.map((d,i) => <li key={i}>{d.category}: {d.description} · {money(d.amount)}</li>)}</ul>}
+              {settlement.notes && <p className="mt-2 text-xs text-stone-500">Catatan: {settlement.notes}</p>}
+              {settlement.status === "pending_approval" && canApprove && settlement.requestedBy !== currentUserId && <div className="mt-4 flex flex-wrap gap-2">
+                <Form method="post"><input type="hidden" name="intent" value="approve"/><input type="hidden" name="settlementId" value={settlement.id}/><Button type="submit">Setujui</Button></Form>
+                <Form method="post" className="flex gap-2"><input type="hidden" name="intent" value="reject"/><input type="hidden" name="settlementId" value={settlement.id}/><input name="reason" minLength={5} maxLength={500} required placeholder="Alasan penolakan" className="rounded-xl border px-3 py-2 text-xs"/><Button type="submit" variant="danger">Tolak</Button></Form>
+              </div>}
+              {settlement.status === "pending_approval" && canApprove && settlement.requestedBy === currentUserId && <p className="mt-3 text-xs text-amber-700">Pengaju tidak dapat menyetujui settlement sendiri.</p>}
+              {settlement.status === "approved" && canManage && <Form method="post" className="mt-4 grid gap-3 sm:grid-cols-3"><input type="hidden" name="intent" value="paid"/><input type="hidden" name="settlementId" value={settlement.id}/><label className="text-xs text-stone-600">Metode pengembalian<select name="method" defaultValue="" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"><option value="">Pilih metode</option>{methods.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="text-xs text-stone-600">Referensi transfer<input name="reference" maxLength={120} className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label><div className="flex items-end"><Button type="submit">Tandai pengembalian selesai</Button></div></Form>}
+              {settlement.status === "paid" && <p className="mt-3 text-xs text-emerald-700">Diselesaikan {settlement.paidAt ? new Date(settlement.paidAt).toLocaleString("id-ID") : ""} oleh {settlement.paidBy ?? "—"} · {settlement.payoutMethod ? methodLabel[settlement.payoutMethod] : "Tanpa pembayaran (saldo nol)"} · {settlement.payoutReference ?? "—"}</p>}
+            </div>}
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
