@@ -1,5 +1,11 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
-import { prisma } from "../../../lib/db.server";
+function cents(value: string | number): bigint {
+  const text = String(value).trim();
+  if (!/^\\d+(\\.\\d{1,2})?$/.test(text)) throw new Error("Nominal refund tidak valid.");
+  const [whole, fraction = ""] = text.split(".");
+  return BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+}
+const money = (value: bigint) => `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
 
 export async function applyMidtransRefundNotification(tx: Prisma.TransactionClient, input: {
   paymentId: string;
