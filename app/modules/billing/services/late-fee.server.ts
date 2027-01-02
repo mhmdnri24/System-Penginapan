@@ -1,6 +1,6 @@
 import { prisma } from "../../../lib/db.server";
 
-import { calculateLateFee } from "./late-fee-calculation";
+import { calculateLateFee, type LateFeeType as FeeType } from "./late-fee-calculation";
 
 function cents(value: { toString(): string } | string | number): number {
   const raw = typeof value === "object" ? value.toString() : String(value);
