@@ -2,7 +2,7 @@ import { data, Form, redirect, useActionData } from "react-router";
 import { PageHeader } from "../components/page-header";
 import { Badge, Button, Card } from "../components/ui";
 import { requirePermission, requireAnyPermission } from "../lib/auth.server";
-import { recordRentalDepositReceipt, submitRentalDepositSettlement, decideRentalDepositSettlement, completeRentalDepositSettlement, listRentalDepositSettlements } from "./rentals/services/rental-deposit-settlement.server";
+import { recordRentalDepositReceipt, voidRentalDepositReceipt, submitRentalDepositSettlement, decideRentalDepositSettlement, completeRentalDepositSettlement, listRentalDepositSettlements } from "./rentals/services/rental-deposit-settlement.server";
 import type { Route } from "./+types/deposit-settlement";
 
 const methods = [
@@ -38,6 +38,13 @@ export async function action({ request }: Route.ActionArgs) {
         method: String(form.get("method") ?? ""), referenceNumber: String(form.get("referenceNumber") ?? ""),
         receivedAt: String(form.get("receivedAt") ?? ""), notes: String(form.get("notes") ?? ""),
         idempotencyKey: String(form.get("idempotencyKey") ?? ""), ipAddress, userAgent,
+      });
+    } else if (intent === "void_receipt") {
+      const auth = await requirePermission(request, "deposits.manage");
+      await voidRentalDepositReceipt({
+        organizationId: auth.organization.id, rentalId: String(form.get("rentalId") ?? ""),
+        receiptId: String(form.get("receiptId") ?? ""), voidedById: auth.user.id,
+        reason: String(form.get("reason") ?? ""), ipAddress, userAgent,
       });
     } else if (intent === "submit") {
       const auth = await requirePermission(request, "deposits.manage");
@@ -104,7 +111,7 @@ export default function DepositSettlementPage({ loaderData }: Route.ComponentPro
               <div className="rounded-xl bg-stone-50 p-3"><p className="text-xs text-stone-500">Deposit diterima</p><p className="mt-1 font-bold">{money(rental.receivedAmount)}</p></div>
               <div className="rounded-xl bg-stone-50 p-3"><p className="text-xs text-stone-500">Belum diterima</p><p className="mt-1 font-bold">{money(Math.max(0, contracted - received))}</p></div>
             </div>
-            {rental.receipts.length > 0 && <div><h3 className="mb-2 text-sm font-semibold">Riwayat penerimaan</h3><div className="space-y-2">{rental.receipts.map((receipt) => <div key={receipt.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-stone-100 p-3 text-sm"><div><p className="font-semibold">{receipt.number} · {money(receipt.amount)}</p><p className="text-xs text-stone-500">{methodLabel[receipt.method] ?? receipt.method} · {receipt.reference ?? "Tanpa referensi"} · {new Date(receipt.receivedAt).toLocaleDateString("id-ID", { timeZone: "UTC" })}</p><p className="text-xs text-stone-400">Dicatat oleh {receipt.recordedBy}</p>{receipt.notes && <p className="text-xs text-stone-500">{receipt.notes}</p>}</div></div>)}</div></div>}
+            {rental.receipts.length > 0 && <div><h3 className="mb-2 text-sm font-semibold">Riwayat penerimaan</h3><div className="space-y-2">{rental.receipts.map((receipt) => <div key={receipt.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-stone-100 p-3 text-sm"><div><p className="font-semibold">{receipt.number} · {money(receipt.amount)}</p><p className="text-xs text-stone-500">{methodLabel[receipt.method] ?? receipt.method} · {receipt.reference ?? "Tanpa referensi"} · {new Date(receipt.receivedAt).toLocaleDateString("id-ID", { timeZone: "UTC" })}</p><p className="text-xs text-stone-400">Dicatat oleh {receipt.recordedBy}</p>{receipt.notes && <p className="text-xs text-stone-500">{receipt.notes}</p>}{receipt.voidedAt ? <p className="mt-1 text-xs text-rose-600">Dibatalkan oleh {receipt.voidedBy ?? "—"} · {receipt.voidReason}</p> : canManage && (!settlement || settlement.status === "rejected") ? <Form method="post" className="mt-2 flex flex-wrap gap-2"><input type="hidden" name="intent" value="void_receipt"/><input type="hidden" name="rentalId" value={rental.id}/><input type="hidden" name="receiptId" value={receipt.id}/><input name="reason" minLength={5} maxLength={500} required placeholder="Alasan pembatalan kuitansi" className="rounded-lg border px-2 py-1 text-xs"/><Button type="submit" size="sm" variant="danger">Batalkan kuitansi</Button></Form> : null}</div></div>)}</div></div>}
             {canRecord && <details className="rounded-xl border border-stone-200 p-4"><summary className="cursor-pointer text-sm font-semibold">Catat penerimaan deposit</summary>
               <Form method="post" className="mt-3 grid gap-3 sm:grid-cols-2">
                 <input type="hidden" name="intent" value="receipt"/><input type="hidden" name="rentalId" value={rental.id}/><input type="hidden" name="idempotencyKey" value={rental.idempotencyKey}/>
@@ -119,7 +126,7 @@ export default function DepositSettlementPage({ loaderData }: Route.ComponentPro
             {canSubmit && <details className="rounded-xl border border-stone-200 p-4"><summary className="cursor-pointer text-sm font-semibold">{settlement ? "Ajukan ulang settlement" : "Ajukan settlement deposit"}</summary>
               <Form method="post" className="mt-3 grid gap-3 sm:grid-cols-2">
                 <input type="hidden" name="intent" value="submit"/><input type="hidden" name="rentalId" value={rental.id}/>
-                <p className="text-sm sm:col-span-2">Deposit diterima: <strong>{money(rental.receivedAmount)}</strong>. Masukkan potongan yang telah diperiksa. Kosongkan nominal jika tidak ada potongan.</p>
+                <p className="text-sm sm:col-span-2">Deposit diterima: <strong>{money(rental.receivedAmount)}</strong>. Kuitansi yang dibatalkan tidak dihitung. Masukkan potongan yang telah diperiksa. Kosongkan nominal jika tidak ada potongan.</p>
                 {[1, 2, 3].map((row) => <div key={row} className="grid gap-2 rounded-xl bg-stone-50 p-3 sm:col-span-2 sm:grid-cols-3">
                   <label className="text-xs text-stone-600">Kategori potongan {row}<input name="deductionCategory" maxLength={60} placeholder="Kerusakan / tagihan" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
                   <label className="text-xs text-stone-600">Nominal potongan<input name="deductionAmount" type="number" min="0.01" step="0.01" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
