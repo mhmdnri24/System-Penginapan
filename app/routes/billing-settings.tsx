@@ -93,8 +93,6 @@ export async function action({ request }: { request: Request }) {
         timezone: String(form.get("timezone") ?? "Asia/Jakarta"),
         gracePeriodDays: form.get("gracePeriodDays"),
         autoSuspendAccess: form.get("autoSuspendAccess") === "on",
-        invoiceGenerationDay: form.get("invoiceGenerationDay"),
-        defaultDueDay: form.get("defaultDueDay"),
         billingAnchorDay: form.get("billingAnchorDay"),
         invoiceGenerationOffsetDays: form.get("invoiceGenerationOffsetDays"),
         defaultDueOffsetDays: form.get("defaultDueOffsetDays"),
@@ -202,8 +200,6 @@ export default function BillingSettingsRoute() {
             <Form method="post" className="space-y-6">
               <input type="hidden" name="intent" value="save-settings" />
               <input type="hidden" name="propertyId" value={loaded.property.id} />
-              <input type="hidden" name="invoiceGenerationDay" value={s.invoiceGenerationDay} />
-              <input type="hidden" name="defaultDueDay" value={s.defaultDueDay} />
 
               <div className="space-y-3">
                 <h3 className="text-sm font-bold text-slate-800">Kalender & jatuh tempo</h3>
@@ -215,8 +211,8 @@ export default function BillingSettingsRoute() {
                       <option value="Asia/Jayapura">Asia/Jayapura (WIT)</option>
                     </Select>
                   </Field>
-                  <Field label="Billing anchor day" hint="Tanggal siklus billing, 1–28">
-                    <Input name="billingAnchorDay" type="number" min={1} max={28} defaultValue={s.billingAnchorDay} required />
+                  <Field label="Billing anchor day" hint="Tanggal siklus billing, 1–31">
+                    <Input name="billingAnchorDay" type="number" min={1} max={31} defaultValue={s.billingAnchorDay} required />
                   </Field>
                   <Field label="Generate invoice (H-)">
                     <Input name="invoiceGenerationOffsetDays" type="number" min={0} max={30} defaultValue={s.invoiceGenerationOffsetDays} required />
@@ -277,7 +273,7 @@ export default function BillingSettingsRoute() {
                     </Select>
                   </Field>
                   <Field label="Nilai denda">
-                    <Input name="lateFeeValue" type="number" min={0} step="0.001" defaultValue={String(s.lateFeeValue)} required />
+                    <Input name="lateFeeValue" type="number" min={0} step="0.01" defaultValue={String(s.lateFeeValue)} required />
                   </Field>
                 </div>
                 <label className="mt-4 flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm">
