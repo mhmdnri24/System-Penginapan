@@ -41,18 +41,44 @@ export async function applyMidtransRefundNotification(tx: Prisma.TransactionClie
   if (refund.invoiceId) {
     await tx.$queryRaw`SELECT "id" FROM "invoices" WHERE "id" = ${refund.invoiceId}::uuid FOR UPDATE`;
     const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: refund.invoiceId } });
-    const paidCents = toRefundCents(invoice.paidAmount.toString());
+    const allocation = await tx.paymentAllocation.findUnique({
+      where: { paymentId_invoiceId: { paymentId: refund.paymentId, invoiceId: refund.invoiceId } },
+    });
+    if (!allocation) throw new Error("Alokasi pembayaran untuk refund tidak ditemukan.");
+    const refundedBefore = toRefundCents(allocation.refundedAmount.toString());
     const refundCents = toRefundCents(refund.amount.toString());
-    if (refundCents > paidCents) throw new Error("Refund terkonfirmasi melebihi nilai pembayaran invoice.");
-    const newPaid = paidCents - refundCents;
+    if (refundedBefore + refundCents > toRefundCents(allocation.amount.toString())) {
+      throw new Error("Refund terkonfirmasi melebihi alokasi pembayaran.");
+    }
+    await tx.paymentAllocation.update({
+      where: { id: allocation.id },
+      data: { refundedAmount: { increment: fromRefundCents(refundCents) } },
+    });
+    const allocations = await tx.paymentAllocation.aggregate({
+      where: { invoiceId: invoice.id },
+      _sum: { amount: true, refundedAmount: true },
+    });
+    const paidCents = toRefundCents(allocations._sum.amount?.toString() ?? "0") -
+      toRefundCents(allocations._sum.refundedAmount?.toString() ?? "0");
+    const totalCents = toRefundCents(invoice.totalAmount.toString());
+    const nextStatus = paidCents >= totalCents ? "paid" :
+      paidCents > 0n ? (invoice.dueDate < new Date() ? "overdue" : "partial") :
+      (invoice.dueDate < new Date() ? "overdue" : "unpaid");
     await tx.invoice.update({
       where: { id: invoice.id },
-      data: {
-        paidAmount: fromRefundCents(newPaid),
-        status: newPaid >= toRefundCents(invoice.totalAmount.toString()) ? "paid" : newPaid > 0n ? "partial" : "unpaid",
-      },
+      data: { paidAmount: fromRefundCents(paidCents), status: nextStatus },
     });
   }
+  await tx.activityLog.create({
+    data: {
+      organizationId: refund.organizationId,
+      action: "payment.refund.confirmed",
+      entityType: "RefundRequest",
+      entityId: refund.id,
+      description: "Refund telah dikonfirmasi oleh bank/payment provider.",
+      metadata: { paymentId: refund.paymentId, invoiceId: refund.invoiceId, amount: refund.amount.toString(), refundKey: refund.refundKey, bankConfirmedAt: confirmedAt.toISOString() },
+    },
+  });
   const confirmed = await tx.refundRequest.aggregate({
     where: { paymentId: refund.paymentId, status: "succeeded" },
     _sum: { amount: true },
