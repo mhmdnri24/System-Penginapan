@@ -17,7 +17,8 @@
     "db:seed:utilities": "tsx prisma/seed-utilities.ts",
     "db:seed:smart-lock": "tsx prisma/seed-smart-lock.ts",
     "test": "node --import tsx --test tests/*.test.ts",
-    "billing:run": "tsx scripts/run-billing-scheduler.ts"
+    "billing:run": "tsx scripts/run-billing-scheduler.ts",
+    "billing:late-fees": "tsx scripts/run-late-fee-assessment.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
