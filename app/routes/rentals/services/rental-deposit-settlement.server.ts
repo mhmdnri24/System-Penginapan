@@ -89,11 +89,15 @@ export async function recordRentalDepositReceipt(input: {
   if (!input.receivedAt || Number.isNaN(receivedAt.getTime())) throw new Error("Tanggal penerimaan deposit tidak valid.");
 
   const existing = await prisma.rentalDepositReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
-  if (existing) {
-    if (existing.organizationId !== input.organizationId || existing.rentalId !== input.rentalId ||
-      amountCents(existing.amount) !== cents || existing.method !== input.method) {
+  const assertSameReceipt = (receipt: { organizationId: string; rentalId: string; amount: { toString(): string }; method: string; referenceNumber: string | null }) => {
+    if (receipt.organizationId !== input.organizationId || receipt.rentalId !== input.rentalId ||
+      amountCents(receipt.amount) !== cents || receipt.method !== input.method ||
+      receipt.referenceNumber !== (input.referenceNumber?.trim() || null)) {
       throw new Error("Kunci idempotensi sudah digunakan untuk penerimaan deposit yang berbeda.");
     }
+  };
+  if (existing) {
+    assertSameReceipt(existing);
     return existing;
   }
 
@@ -107,7 +111,10 @@ export async function recordRentalDepositReceipt(input: {
     const receivedBefore = receipts.reduce((sum, receipt) => sum + amountCents(receipt.amount), 0n);
     if (receivedBefore + cents > amountCents(rental.depositAmount)) throw new Error("Total penerimaan akan melebihi nilai deposit pada kontrak.");
     const raced = await tx.rentalDepositReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
-    if (raced) return raced;
+    if (raced) {
+      assertSameReceipt(raced);
+      return raced;
+    }
     const receipt = await tx.rentalDepositReceipt.create({ data: {
       organizationId: input.organizationId, rentalId: rental.id,
       receiptNumber: `DPR-${new Date().toISOString().slice(0,10).replaceAll("-", "")}-${randomUUID().slice(0,8).toUpperCase()}`,
