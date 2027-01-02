@@ -69,7 +69,7 @@ export default function ResidentPortalDashboard({ loaderData }: Route.ComponentP
         <div className="mx-auto max-w-lg">
           <div className="flex items-center justify-between">
             <div><p className="text-xs text-emerald-100">PORTAL PENGHUNI</p><p className="mt-1 text-lg font-bold">Halo, {resident.fullName}</p></div>
-            <form action="/portal/logout" method="post"><button className="rounded-full border border-white/30 px-3 py-2 text-xs font-semibold">Keluar</button></form>
+            <div className="flex items-center gap-2"><Link to="/portal/akun" className="rounded-full border border-white/30 px-3 py-2 text-xs font-semibold">Akun</Link><form action="/portal/logout" method="post"><button className="rounded-full border border-white/30 px-3 py-2 text-xs font-semibold">Keluar</button></form></div>
           </div>
           <div className="mt-6 rounded-2xl bg-white/10 p-4">
             <p className="text-sm text-emerald-100">Total sisa tagihan</p>
