@@ -55,14 +55,14 @@ export default function ResidentPortalPayment({ loaderData }: Route.ComponentPro
         </div>
         {unknown ? (
           <div className="rounded-2xl border border-amber-200 bg-white p-4 text-sm leading-6 text-slate-600">Kami sedang memastikan status transaksi ke Midtrans. Jangan membuat transaksi baru atau membayar ulang. Muat ulang halaman ini beberapa saat lagi.</div>
-        ) : payment.vaNumber ? (
+        ) : !successful && payment.vaNumber ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center">
             <p className="text-sm font-semibold text-slate-700">Nomor Virtual Account</p>
             <p className="mt-3 break-all text-2xl font-bold tracking-wider text-slate-900">{payment.vaNumber}</p>
             <p className="mt-3 text-xs text-slate-500">Transfer tepat sesuai nominal di atas melalui kanal pembayaran {payment.method.replace(" Virtual Account", "")}.</p>
             <button type="button" onClick={() => navigator.clipboard?.writeText(payment.vaNumber ?? "")} className="mt-4 rounded-xl border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-800">Salin Nomor VA</button>
           </div>
-        ) : payment.qrImage ? (
+        ) : !successful && payment.qrImage ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center">
             <p className="font-semibold text-slate-800">Scan QRIS untuk membayar</p>
             <img src={payment.qrImage} alt="Kode QRIS pembayaran" className="mx-auto mt-4 aspect-square w-64 max-w-full rounded-xl object-contain" />
@@ -76,6 +76,7 @@ export default function ResidentPortalPayment({ loaderData }: Route.ComponentPro
           <div className="mt-3 flex justify-between gap-3"><span className="text-slate-500">Status</span><span className="font-semibold capitalize">{payment.status === "success" ? "Berhasil" : payment.status === "pending" ? "Menunggu" : payment.status}</span></div>
           <div className="mt-3 flex justify-between gap-3"><span className="text-slate-500">Invoice</span><span className="text-right font-medium">{payment.invoices.join(", ") || "—"}</span></div>
         </div>
+        {!successful && <Link to={`/portal/pembayaran/${payment.id}`} className="block rounded-xl border border-emerald-700 py-3 text-center text-sm font-semibold text-emerald-800">Perbarui Status</Link>}
         <Link to="/portal" className="block rounded-xl bg-emerald-700 py-3 text-center text-sm font-semibold text-white">Kembali ke Tagihan Saya</Link>
       </section>
     </main>
