@@ -76,6 +76,7 @@ export default [
 
   route("portal/login", "routes/portal-login.tsx"),
   route("portal/logout", "routes/portal-logout.ts"),
+  route("portal/akun", "routes/portal-account.tsx"),
   route("portal/tagihan/:invoiceId", "routes/portal-invoice.tsx"),
   route("portal/pembayaran/:paymentId/qr", "routes/portal-qr.ts"),
   route("portal/pembayaran/:paymentId", "routes/portal-payment.tsx"),
