@@ -22,7 +22,6 @@ const rentalInputSchema = z.object({
   residentId: z.string().uuid("Pilih penghuni utama yang valid."),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal mulai tidak valid."),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal akhir tidak valid.").optional().or(z.literal("")),
-  rentalPrice: z.coerce.number().finite().positive("Harga sewa harus lebih dari nol."),
   depositAmount: z.coerce.number().finite().min(0, "Deposit tidak boleh negatif."),
   notes: z.string().trim().max(2000).optional().or(z.literal("")),
 });
@@ -245,7 +244,7 @@ export async function saveRental(actor: RentalActor, rawInput: unknown, rentalId
         rentalCode: input.rentalCode,
         startDate: start,
         endDate: end,
-        rentalPrice: new Prisma.Decimal(input.rentalPrice),
+        rentalPrice: room.monthlyPrice,
         depositAmount: new Prisma.Decimal(input.depositAmount),
         notes: input.notes || null,
       };
