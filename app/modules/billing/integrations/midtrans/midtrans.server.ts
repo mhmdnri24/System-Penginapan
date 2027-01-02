@@ -432,7 +432,7 @@ export async function processMidtransNotification(payload: MidtransNotification)
         });
         const updatedAggregate = await tx.paymentAllocation.aggregate({
           where: { invoiceId: invoice.id },
-          _sum: { amount: true },
+          _sum: { amount: true, refundedAmount: true },
         });
         const paidAmount = Number(updatedAggregate._sum.amount?.toString() ?? "0") - Number(updatedAggregate._sum.refundedAmount?.toString() ?? "0");
         await tx.invoice.update({
