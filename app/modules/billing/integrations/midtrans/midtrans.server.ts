@@ -259,7 +259,7 @@ type MidtransCoreChargeResponse = {
 };
 
 function corePaymentDetails(value: unknown): { paymentType: string | null; bank: string | null; vaNumber: string | null; qrCodeUrl: string | null; expiryTime: string | null } {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { paymentType: null, bank: null, vaNumber: null, qrCodeUrl: null, expiryTime: null };
   const data = value as Record<string, unknown>;
   return {
     paymentType: typeof data.paymentType === "string" ? data.paymentType : null,
