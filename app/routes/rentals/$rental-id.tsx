@@ -2,7 +2,7 @@ import { Form, Link, redirect, useActionData, useLoaderData, useNavigation, useS
 import { PageHeader } from "../../components/page-header";
 import { Alert, Badge, Button, Card } from "../../components/ui";
 import { requirePermission } from "../../lib/auth.server";
-import { activateRental, cancelDraftRental, getRentalActivity, getRentalById } from "./services/rental-service.server";
+import { activateRental, cancelDraftRental, getRentalActivity, getRentalById, terminateRental } from "./services/rental-service.server";
 import { rentalActor, rentalErrorResponse } from "./rental-helpers";
 
 export async function loader({ request, params }: { request: Request; params: { rentalId?: string } }) {
@@ -12,13 +12,23 @@ export async function loader({ request, params }: { request: Request; params: { 
   return { rental, activity };
 }
 export async function action({ request, params }: { request: Request; params: { rentalId?: string } }) {
-  const auth = await requirePermission(request, "rentals.update");
+  const form = await request.formData();
+  const intent = form.get("intent");
+  const auth = await requirePermission(request, intent === "terminate" ? "rentals.terminate" : "rentals.update");
   try {
     const actor = rentalActor(request, auth);
-    const form = await request.formData();
-    if (form.get("intent") === "cancel") {
+    if (intent === "cancel") {
       await cancelDraftRental(actor, params.rentalId!);
       return redirect(`/reservasi/${params.rentalId}`);
+    }
+    if (intent === "terminate") {
+      const result = await terminateRental(actor, params.rentalId!, {
+        effectiveDate: form.get("effectiveDate"),
+        reason: form.get("reason"),
+      });
+      const query = new URLSearchParams({ terminated: "1" });
+      if (result.finalInvoiceNumber) query.set("finalInvoice", result.finalInvoiceNumber);
+      return redirect(`/reservasi/${params.rentalId}?${query.toString()}`);
     }
     const result = await activateRental(actor, params.rentalId!);
     return redirect(`/reservasi/${params.rentalId}?activated=${encodeURIComponent(result.invoiceNumber)}`);
@@ -31,11 +41,14 @@ export default function RentalDetailRoute() {
   const busy = useNavigation().state !== "idle";
   const [searchParams] = useSearchParams();
   const activated = searchParams.get("activated");
+  const terminated = searchParams.get("terminated") === "1";
+  const finalInvoice = searchParams.get("finalInvoice");
   return <div className="space-y-6">
     <PageHeader title={rental.rentalCode} description={`${rental.propertyName} · ${rental.roomCode} · ${rental.resident?.fullName ?? "Penghuni belum ditentukan"}`}
       actions={<><Link to="/reservasi" className="soft rounded-full px-4 py-2 text-sm font-semibold">Kembali</Link>{rental.status === "draft" && <Link to={`/reservasi/${rental.id}/edit`}><Button variant="secondary">Edit Draft</Button></Link>}</>} />
     {result?.message && <Alert tone="danger" title={result.message} />}
     {activated && <Alert tone="success" title={`Sewa aktif. Invoice ${activated} berhasil dipastikan tersedia.`} />}
+    {terminated && <Alert tone="success" title={`Kontrak telah diakhiri.${finalInvoice ? ` Invoice akhir ${finalInvoice} telah dibuat.` : ""} Deposit tetap menunggu proses settlement.`} />}
     <div className="grid gap-4 md:grid-cols-3">
       <Card className="p-5"><p className="sub text-stone-500">Status kontrak</p><div className="mt-2"><Badge tone={rental.status === "active" ? "mint" : "peach"}>{rental.status}</Badge></div></Card>
       <Card className="p-5"><p className="sub text-stone-500">Harga sewa bulanan</p><p className="mt-2 text-xl font-bold">{money(rental.rentalPrice)}</p></Card>
@@ -46,6 +59,24 @@ export default function RentalDetailRoute() {
       <div className="flex flex-wrap gap-2"><Form method="post"><input type="hidden" name="intent" value="cancel" /><Button type="submit" variant="danger" loading={busy}>Batalkan Draft</Button></Form><Form method="post"><Button type="submit" loading={busy}>Aktifkan Sewa</Button></Form></div>
     </Card>}
     {rental.status === "active" && <Card className="p-5"><h2 className="font-semibold">Sewa aktif</h2><p className="sub mt-1 text-stone-500">Invoice awal telah diproses atau dapat dipastikan ulang dengan aktivasi idempoten.</p><Form method="post" className="mt-3"><Button type="submit" variant="secondary" loading={busy}>Pastikan Invoice Awal</Button></Form></Card>}
+    {rental.status === "active" && <Card className="border border-rose-200 p-5">
+      <h2 className="font-semibold text-rose-700">Akhiri kontrak sewa</h2>
+      <p className="sub mt-1 text-stone-600">Terminasi akan menutup kontrak, menghentikan keanggotaan penghuni pada sewa ini, dan membuat tagihan akhir prorata jika periode berjalan belum pernah ditagihkan. Invoice yang sudah terbit tidak diubah otomatis.</p>
+      <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+        Sebelum terminasi, cabut seluruh PIN/credential aktif dari modul Smart Lock. Deposit tidak otomatis dikembalikan; penyelesaian deposit harus dilakukan terpisah.
+      </div>
+      <Form method="post" className="mt-4 grid gap-3 sm:max-w-xl">
+        <input type="hidden" name="intent" value="terminate" />
+        <label className="grid gap-1 text-sm font-medium">Tanggal efektif terminasi (eksklusif)
+          <input type="date" name="effectiveDate" required className="rounded-lg border border-stone-300 px-3 py-2" />
+        </label>
+        <label className="grid gap-1 text-sm font-medium">Alasan terminasi
+          <textarea name="reason" required minLength={5} maxLength={500} rows={3} className="rounded-lg border border-stone-300 px-3 py-2" placeholder="Jelaskan alasan pengakhiran kontrak..." />
+        </label>
+        <p className="text-xs text-stone-500">Jika periode tagihan berjalan sudah memiliki invoice, sistem akan menolak terminasi agar tagihan lama tidak berubah atau tertagih ganda. Selesaikan penyesuaian tagihan terlebih dahulu.</p>
+        <div><Button type="submit" variant="danger" loading={busy}>Konfirmasi Terminasi</Button></div>
+      </Form>
+    </Card>}
     <Card className="p-5"><h2 className="font-semibold">Informasi kontrak</h2><dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div><dt className="sub text-stone-500">Properti</dt><dd className="mt-1 font-medium">{rental.propertyCode} · {rental.propertyName}</dd></div>
       <div><dt className="sub text-stone-500">Gedung / Kamar</dt><dd className="mt-1 font-medium">{rental.buildingName} · {rental.roomCode}</dd></div>
