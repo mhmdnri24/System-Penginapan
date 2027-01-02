@@ -254,6 +254,10 @@ export type MidtransNotification = {
   merchant_id?: string;
   settlement_time?: string;
   transaction_time?: string;
+  refund_key?: string;
+  refund_amount?: string;
+  refund_chargeback_id?: string | number;
+  bank_confirmed_at?: string;
 };
 
 function statusRank(status: string) {
@@ -459,6 +463,51 @@ export async function processMidtransNotification(payload: MidtransNotification)
   }
 
   return { duplicate: false, orderId: payload.order_id, transactionStatus: status, successful };
+}
+
+
+export type MidtransRefundResponse = {
+  status_code?: string;
+  status_message?: string;
+  transaction_id?: string;
+  order_id?: string;
+  transaction_status?: string;
+  refund_amount?: string;
+  refund_key?: string;
+  refund_chargeback_id?: string | number;
+};
+
+export async function createMidtransRefund(input: {
+  orderId: string;
+  refundKey: string;
+  amount: string;
+  reason: string;
+}): Promise<MidtransRefundResponse> {
+  const config = getConfig();
+  const response = await fetch(
+    `${statusApiBase(config.environment)}/v2/${encodeURIComponent(input.orderId)}/refund`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: authorization(config.serverKey),
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        refund_key: input.refundKey,
+        amount: Number(input.amount),
+        reason: input.reason,
+      }),
+    },
+  );
+  const body = await response.json().catch(() => ({})) as MidtransRefundResponse;
+  if (!response.ok) {
+    const error = new Error(body.status_message || `Midtrans refund API gagal (${response.status}).`) as Error & { statusCode?: number; response?: unknown };
+    error.statusCode = response.status;
+    error.response = body;
+    throw error;
+  }
+  return body;
 }
 
 export async function getMidtransTransactionStatus(orderId: string) {
