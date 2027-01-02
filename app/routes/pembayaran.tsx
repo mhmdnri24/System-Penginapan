@@ -1,4 +1,5 @@
 import { Form, Link, redirect } from "react-router";
+import type { Prisma } from "../generated/prisma/client.js";
 import { PageHeader } from "../components/page-header";
 import { Badge, Button, Card, EmptyState, Input } from "../components/ui";
 import { ServerPagination } from "../components/ui/server-pagination";
@@ -30,25 +31,26 @@ export async function loader({ request }: Route.LoaderArgs) {
   const status = params.get("status") ?? "all";
   const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
   const pageSize = PAGE_SIZES.find((size) => size === Number(params.get("pageSize"))) ?? 10;
-  const where = {
+  const where: Prisma.PaymentWhereInput = {
     organizationId: auth.organization.id,
-    ...(status !== "all" && Object.hasOwn(PAYMENT_STATUS, status) ? { status: status as keyof typeof PAYMENT_STATUS } : {}),
+    ...(status !== "all" && Object.hasOwn(PAYMENT_STATUS, status) ? { status: status as Prisma.PaymentWhereInput["status"] } : {}),
     ...(search ? { OR: [
       { paymentNumber: { contains: search, mode: "insensitive" as const } },
       { resident: { fullName: { contains: search, mode: "insensitive" as const } } },
       { resident: { phone: { contains: search, mode: "insensitive" as const } } },
     ] } : {}),
   };
+  const paymentInclude = {
+    resident: { select: { fullName: true, phone: true } },
+    allocations: { include: { invoice: { select: { id: true, invoiceNumber: true } } } },
+    refunds: { orderBy: { createdAt: "desc" } },
+    gatewayTransactions: { where: { provider: "midtrans" }, orderBy: { createdAt: "desc" }, take: 1 },
+  } satisfies Prisma.PaymentInclude;
   const [total, payments, summary] = await Promise.all([
     prisma.payment.count({ where }),
     prisma.payment.findMany({
       where,
-      include: {
-        resident: { select: { fullName: true, phone: true } },
-        allocations: { include: { invoice: { select: { id: true, invoiceNumber: true } } } },
-        refunds: { orderBy: { createdAt: "desc" } },
-        gatewayTransactions: { where: { provider: "midtrans" }, orderBy: { createdAt: "desc" }, take: 1 },
-      },
+      include: paymentInclude,
       orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
