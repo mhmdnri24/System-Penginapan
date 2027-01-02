@@ -43,7 +43,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   const paymentInclude = {
     resident: { select: { fullName: true, phone: true } },
     allocations: { include: { invoice: { select: { id: true, invoiceNumber: true } } } },
-    refunds: { orderBy: { createdAt: "desc" } },
     gatewayTransactions: { where: { provider: "midtrans" }, orderBy: { createdAt: "desc" }, take: 1 },
   } satisfies Prisma.PaymentInclude;
   const [total, payments, summary] = await Promise.all([
@@ -72,14 +71,13 @@ export async function loader({ request }: Route.LoaderArgs) {
       number: payment.paymentNumber,
       resident: payment.resident.fullName,
       phone: payment.resident.phone,
-      method: payment.method,
+      method: payment.method === "cash" ? "Cash" : payment.method === "qris" ? "QRIS" : payment.method === "virtual_account" ? (() => { const raw = payment.gatewayTransactions[0]?.rawResponse; const bank = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>).bank : null; return typeof bank === "string" ? `${bank.toUpperCase()} Virtual Account` : "Virtual Account"; })() : payment.method.replaceAll("_", " "),
       status: payment.status,
       amount: money(payment.amount.toString()),
       unallocated: money(payment.unallocatedAmount.toString()),
       paidAt: dateTime(payment.paidAt),
       createdAt: dateTime(payment.createdAt),
-      invoices: payment.allocations.map((allocation) => ({ id: allocation.invoice.id, number: allocation.invoice.invoiceNumber, amount: money(allocation.amount.toString()), refunded: money(allocation.refundedAmount.toString()) })),
-      refunds: payment.refunds.map((refund) => ({ id: refund.id, amount: money(refund.amount.toString()), status: refund.status })),
+      invoices: payment.allocations.map((allocation) => ({ id: allocation.invoice.id, number: allocation.invoice.invoiceNumber, amount: money(allocation.amount.toString()) })),
       gatewayStatus: payment.gatewayTransactions[0]?.status ?? null,
     })),
     filters: { search, status, pageSize: String(pageSize) },
@@ -97,10 +95,10 @@ export default function PaymentsPage({ loaderData }: Route.ComponentProps) {
   };
   return (
     <div className="space-y-5">
-      <PageHeader title="Pembayaran" description="Pantau transaksi pembayaran penghuni, alokasi invoice, dan status pengembalian dana." actions={<Link to="/refunds" className="btn-primary inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold">Kelola Refund</Link>} />
+      <PageHeader title="Pembayaran" description="Pantau penerimaan cash dan pembayaran online penghuni, alokasi invoice, serta status transaksi." />
       <section className="grid gap-4 sm:grid-cols-2">
         <Card className="dashboard-card dashboard-kpi kpi-blue"><p className="text-sm font-semibold text-slate-500">Transaksi Berhasil</p><p className="mt-3 text-3xl font-bold text-slate-900">{summary.successfulCount.toLocaleString("id-ID")}</p><p className="mt-2 text-xs text-slate-400">Seluruh transaksi sukses organisasi</p></Card>
-        <Card className="dashboard-card dashboard-kpi kpi-green"><p className="text-sm font-semibold text-slate-500">Total Pembayaran Berhasil</p><p className="mt-3 break-words text-2xl font-bold text-slate-900">{summary.successfulAmount}</p><p className="mt-2 text-xs text-slate-400">Nilai transaksi sebelum refund</p></Card>
+        <Card className="dashboard-card dashboard-kpi kpi-green"><p className="text-sm font-semibold text-slate-500">Total Pembayaran Berhasil</p><p className="mt-3 break-words text-2xl font-bold text-slate-900">{summary.successfulAmount}</p><p className="mt-2 text-xs text-slate-400">Total nilai transaksi berhasil yang tercatat.</p></Card>
       </section>
       <section className="dashboard-card overflow-hidden rounded-3xl">
         <div className="border-b border-slate-100 p-5 sm:p-6">
@@ -128,7 +126,7 @@ export default function PaymentsPage({ loaderData }: Route.ComponentProps) {
                     <td className="whitespace-nowrap px-5 py-4">{payment.paidAt}</td>
                     <td className="px-5 py-4 capitalize">{payment.method.replaceAll("_", " ")}</td>
                     <td className="whitespace-nowrap px-5 py-4 text-right font-semibold">{payment.amount}<p className="mt-1 text-xs font-normal text-slate-400">Belum dialokasikan: {payment.unallocated}</p></td>
-                    <td className="px-5 py-4"><div className="space-y-2">{payment.invoices.length === 0 ? <span className="text-xs text-slate-400">Belum dialokasikan</span> : payment.invoices.map((invoice) => <div key={invoice.id}><Link to={`/tagihan/${invoice.id}`} className="font-semibold text-emerald-700 hover:underline">{invoice.number}</Link><p className="text-xs text-slate-500">{invoice.amount} · Refund {invoice.refunded}</p></div>)}{payment.refunds.length > 0 && <p className="text-xs text-slate-500">{payment.refunds.length} permintaan refund</p>}</div></td>
+                    <td className="px-5 py-4"><div className="space-y-2">{payment.invoices.length === 0 ? <span className="text-xs text-slate-400">Belum dialokasikan</span> : payment.invoices.map((invoice) => <div key={invoice.id}><Link to={`/tagihan/${invoice.id}`} className="font-semibold text-emerald-700 hover:underline">{invoice.number}</Link><p className="text-xs text-slate-500">{invoice.amount}</p></div>)}</div></td>
                     <td className="px-5 py-4"><Badge tone={payment.status === "success" ? "mint" : payment.status === "refunded" ? "blush" : payment.status === "failed" ? "blush" : "cream"} dot>{PAYMENT_STATUS[payment.status] ?? payment.status}</Badge>{payment.gatewayStatus && <p className="mt-1 text-xs text-slate-400">Midtrans: {payment.gatewayStatus}</p>}</td>
                   </tr>
                 ))}
