@@ -1,6 +1,6 @@
 import { prisma } from "../../../lib/db.server";
 
-import { calculateLateFee, type LateFeeType as FeeType } from "./late-fee-calculation";
+import { calculateLateFee, isPastDueAfterGracePeriod, type LateFeeType as FeeType } from "./late-fee-calculation";
 
 function cents(value: { toString(): string } | string | number): number {
   const raw = typeof value === "object" ? value.toString() : String(value);
@@ -11,7 +11,6 @@ function cents(value: { toString(): string } | string | number): number {
 const money = (value: number) => (value / 100).toFixed(2);
 
 function dateOnly(value: Date) { return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate())); }
-function addDays(value: Date, days: number) { const d = dateOnly(value); d.setUTCDate(d.getUTCDate() + days); return d; }
 
 export async function assessLateFees(asOf = new Date()) {
   const assessmentDate = dateOnly(asOf);
@@ -32,11 +31,33 @@ export async function assessLateFees(asOf = new Date()) {
         const grace = settings?.gracePeriodDays ?? 3;
         const feeType = (settings?.lateFeeType ?? "fixed") as FeeType;
         const feeValue = Number((settings?.lateFeeValue ?? 0).toString());
-        if (assessmentDate <= addDays(invoice.dueDate, grace)) return false;
+        if (!isPastDueAfterGracePeriod({ assessmentDate, dueDate: invoice.dueDate, gracePeriodDays: grace })) return false;
         const principal = Math.max(0, cents(invoice.subtotal) - cents(invoice.discountAmount) - cents(invoice.paidAmount));
         if (principal <= 0) return false;
+
+        // Overdue is a payment state, independent of whether the property charges a late fee.
+        // Record the transition once; subsequent runs remain idempotent.
+        const statusChanged = invoice.status !== "overdue";
+        if (statusChanged) {
+          await tx.invoice.update({ where: { id: invoice.id }, data: { status: "overdue" } });
+          await tx.activityLog.create({
+            data: {
+              organizationId: invoice.rental.organizationId,
+              action: "billing.invoice.overdue",
+              entityType: "Invoice",
+              entityId: invoice.id,
+              description: "Invoice ditandai terlambat setelah masa tenggang berakhir.",
+              metadata: {
+                dueDate: invoice.dueDate.toISOString().slice(0, 10),
+                gracePeriodDays: grace,
+                assessedAt: assessmentDate.toISOString().slice(0, 10),
+              },
+            },
+          });
+        }
+
         const amountCents = calculateLateFee({ principalOutstanding: principal / 100, feeType, feeValue });
-        if (amountCents <= 0) return false;
+        if (amountCents <= 0) return statusChanged;
         const amount = money(amountCents);
         await tx.invoicePenalty.create({ data: { invoiceId: invoice.id, idempotencyKey: "late-fee:" + invoice.id, amount, principalOutstanding: money(principal), feeType, feeValue: money(Math.round(feeValue * 100)), gracePeriodDays: grace, dueDate: invoice.dueDate, assessedAt: asOf } });
         await tx.invoice.update({ where: { id: invoice.id }, data: { penaltyAmount: { increment: amount }, totalAmount: { increment: amount }, status: "overdue" } });
