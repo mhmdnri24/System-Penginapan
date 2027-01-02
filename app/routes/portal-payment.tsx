@@ -31,7 +31,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return {
     payment: {
       id: payment.id, number: payment.paymentNumber, amount: money(payment.amount.toString()),
-      method: isQris ? "QRIS" : bank ? `${bank} Virtual Account` : "Virtual Account",
+      method: payment.method === "cash" ? "Cash" : isQris ? "QRIS" : payment.method === "virtual_account" ? (bank ? `${bank} Virtual Account` : "Virtual Account") : payment.method.replaceAll("_", " "),
       status: payment.status, gatewayStatus: gateway?.status ?? null,
       vaNumber, qrImage: isQris && typeof raw.qrCodeUrl === "string" ? `/portal/pembayaran/${payment.id}/qr` : null,
       expiresAt: dateTime(gateway?.expiresAt ?? null),
