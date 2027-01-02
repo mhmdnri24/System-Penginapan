@@ -6,8 +6,6 @@ interface Values {
   timezone: string;
   gracePeriodDays: number;
   autoSuspendAccess: boolean;
-  invoiceGenerationDay: number;
-  defaultDueDay: number;
   billingAnchorDay: number;
   invoiceGenerationOffsetDays: number;
   defaultDueOffsetDays: number;
@@ -55,12 +53,10 @@ export function PropertySettingsForm({ values: v, busy, embedded, readOnly }: Pr
       </Section>
 
       <Section title="Penagihan" description="Jadwal pembuatan invoice dan jatuh tempo.">
-        {num("billingAnchorDay", "Tanggal acuan tagihan", 1, 28, "tgl")}
+        {num("billingAnchorDay", "Tanggal acuan tagihan", 1, 31, "tgl")}
         {num("invoiceGenerationOffsetDays", "Invoice dibuat sebelum periode", 0, 30, "hari")}
         {num("defaultDueOffsetDays", "Selisih jatuh tempo", -15, 30, "hari")}
         {num("gracePeriodDays", "Masa tenggang", 0, 90, "hari")}
-        {num("invoiceGenerationDay", "Tanggal buat invoice (lama)", 1, 31, "tgl")}
-        {num("defaultDueDay", "Tanggal jatuh tempo (lama)", 1, 31, "tgl")}
       </Section>
 
       <Section title="Prorata & denda" description="Perhitungan sewa pendek dan keterlambatan.">
@@ -82,7 +78,7 @@ export function PropertySettingsForm({ values: v, busy, embedded, readOnly }: Pr
         </Field>
         {select("lateFeeType", "Jenis denda", [["fixed", "Nominal tetap"], ["percent", "Persentase"]])}
         <Field label="Nilai denda" hint="Rupiah atau persen, sesuai jenis denda">
-          <Input name="lateFeeValue" inputMode="decimal" defaultValue={v.lateFeeValue} />
+          <Input name="lateFeeValue" inputMode="decimal" step="0.01" defaultValue={v.lateFeeValue} />
         </Field>
       </Section>
     </>
