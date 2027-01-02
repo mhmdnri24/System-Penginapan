@@ -182,6 +182,9 @@ export async function saveRental(actor: RentalActor, rawInput: unknown, rentalId
   const input = rentalInputSchema.parse(rawInput);
   const start = dateOnly(input.startDate);
   const end = input.endDate ? dateOnly(input.endDate) : null;
+  if (!Number.isFinite(start.getTime()) || (end && !Number.isFinite(end.getTime()))) {
+    throw new Error("Tanggal sewa tidak valid.");
+  }
   if (end && end <= start) throw new Error("Tanggal akhir sewa harus setelah tanggal mulai.");
 
   const [property, room, resident] = await Promise.all([
