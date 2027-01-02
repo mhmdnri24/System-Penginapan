@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type RentalStatus } from "../../../generated/prisma/client";
 import { prisma } from "../../../lib/db.server";
 import { generateInitialInvoice } from "../../../modules/billing/services/billing-invoice.server";
-import { addDays, formatDateOnly, nextAnchorAfter, parseDateOnly, todayInTimezone, toDatabaseDate } from "../../../modules/billing/services/billing-calendar.server";
+import { formatDateOnly, parseDateOnly, todayInTimezone, toDatabaseDate } from "../../../modules/billing/services/billing-calendar.server";
+import { terminationBillingPeriodStart } from "./rental-termination-calculation";
 import { calculateFinalCycleRentCharge, type RoundingMode } from "../../../modules/billing/services/billing-pricing.server";
 import { z } from "zod";
 
@@ -380,14 +381,13 @@ export async function terminateRental(actor: RentalActor, rentalId: string, rawI
     }
 
     const anchorDay = rental.billingAnchorDay || rental.property.settings?.billingAnchorDay || 28;
-    const priorAnchor = nextAnchorAfter(addDays(effectiveDate, -32), anchorDay);
-    const periodStart = rental.startDate > priorAnchor ? rental.startDate : priorAnchor;
+    const periodStart = parseDateOnly(terminationBillingPeriodStart(rental.startDate, effectiveDate, anchorDay));
 
     let finalInvoiceNumber: string | null = null;
     if (effectiveDate > periodStart) {
       const overlapping = rental.invoices.filter((invoice) =>
-        invoice.periodStart && invoice.periodEndExclusive &&
-        invoice.periodStart < effectiveDate && invoice.periodEndExclusive > periodStart
+        (!invoice.periodStart || !invoice.periodEndExclusive) ||
+        (invoice.periodStart < effectiveDate && invoice.periodEndExclusive > periodStart)
       );
       if (overlapping.length) {
         throw new Error(
