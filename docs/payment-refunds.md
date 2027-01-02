@@ -21,6 +21,44 @@ Refund requests are scoped to the active organization and to successful Midtrans
 - A webhook that does not match an internal refund request is ignored for ledger purposes. It does not change payment or invoice balances.
 - Payment allocation history is preserved; confirmed refunds are tracked separately in `refundedAmount`.
 
+## Midtrans configuration
+
+The server reads these variables from the application environment (see `.env.example`):
+
+- `MIDTRANS_ENVIRONMENT=sandbox` for sandbox; set to `production` only for a deliberate production deployment.
+- `MIDTRANS_SERVER_KEY` for server-to-server Refund API requests.
+- `MIDTRANS_CLIENT_KEY` for the existing Snap checkout client.
+- `MIDTRANS_SIGNATURE_SECRET_KEY` for notification signature verification.
+- `MIDTRANS_PREVIOUS_SIGNATURE_SECRET_KEY` is optional and supports a key rotation window.
+- `MIDTRANS_MERCHANT_ID` is optional.
+
+Never commit real keys or paste them into issue comments. Restart the application after changing environment variables.
+
+## Sandbox webhook setup
+
+Configure the Midtrans Sandbox payment notification URL to the publicly reachable URL:
+
+```text
+https://<your-public-host>/api/webhooks/midtrans
+```
+
+The route accepts POST requests. A local `localhost` URL is not reachable by Midtrans; use a secure development tunnel or a deployed staging environment. Keep the application configured with Sandbox keys while testing.
+
+## Recommended end-to-end test
+
+Use a dedicated test resident, test invoice, and a Midtrans Sandbox payment. Do not use a real customer payment or Production credentials.
+
+1. Complete a Sandbox payment and confirm that the payment is `success`, the gateway transaction is `settlement`, and the invoice allocation/paid amount is correct.
+2. Sign in as User A with `payments.refund`. Open `/refunds`, submit a whole-rupiah refund amount no greater than the allocated refundable balance, and provide a reason of at least five characters.
+3. Confirm the request appears as `pending_approval`. Verify User A cannot approve their own request.
+4. Sign in as User B with `payments.refund`. Approve the request once. Confirm the provider accepts it and the request becomes `pending_confirmation`; this is not yet a completed refund.
+5. Wait for the later Midtrans refund notification containing `refund_key` and `bank_confirmed_at`. Confirm the webhook is delivered successfully and the request changes to `succeeded`.
+6. Verify `PaymentAllocation.refundedAmount` increases exactly once, invoice `paidAmount` and status are recalculated, and the activity log records the confirmation.
+7. Replay/deliver the same notification again (if your test tooling allows it). Verify the allocation is not incremented a second time.
+8. Test a rejected request separately and verify it releases its reserved refundable amount without calling Midtrans.
+
+If Midtrans accepts the refund but no bank-confirmation notification arrives, leave the request pending confirmation and inspect Midtrans Dashboard/Get Status and webhook delivery logs. Do not manually mark it succeeded or submit it again with a new refund key.
+
 ## Midtrans constraints
 
 Midtrans refund capability must be enabled for the merchant account. Refund API is available only for supported payment methods and settled transactions. ShopeePay and OVO do not support partial refunds. Provider-specific maximum refund windows apply. GoPay Static QRIS refunds must use the Midtrans transaction ID.
@@ -38,5 +76,3 @@ npm run typecheck
 npm test
 npm run build
 ```
-
-Use sandbox credentials for an end-to-end test. Do not test an actual customer refund in production until Midtrans refund capability, supported payment channel, and bank confirmation webhook behavior have been verified.
