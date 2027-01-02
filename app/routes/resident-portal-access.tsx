@@ -39,16 +39,17 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!resident) throw new Response("Penghuni tidak ditemukan.", { status: 404 });
   if (!resident.email) return { error: "Email penghuni wajib diisi sebelum akses portal dibuat." };
 
+  const email = resident.email.trim().toLowerCase();
   const passwordHash = await hashPassword(password);
   try {
     await prisma.$transaction(async (tx) => {
       if (resident.userId && resident.user) {
         await tx.user.update({ where: { id: resident.userId }, data: { password: passwordHash, isActive: true } });
       } else {
-        const existing = await tx.user.findUnique({ where: { email: resident.email }, select: { id: true } });
+        const existing = await tx.user.findUnique({ where: { email }, select: { id: true } });
         if (existing) throw new Error("Email sudah digunakan akun lain. Hubungi administrator untuk meninjau relasi akun.");
         const user = await tx.user.create({
-          data: { name: resident.fullName, email: resident.email!, password: passwordHash },
+          data: { name: resident.fullName, email, password: passwordHash },
           select: { id: true },
         });
         await tx.resident.update({ where: { id: resident.id }, data: { userId: user.id } });
