@@ -93,7 +93,7 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function RefundsPage({ loaderData }: Route.ComponentProps) {
   const { refunds, payments, canRefund, currentUserId } = loaderData;
-  const actionData = useActionData<typeof action>();
+  const actionData = useActionData<{ error: string }>();
   return (
     <>
       <PageHeader title="Refund Pembayaran" description="Ajukan, setujui, dan pantau pengembalian dana pembayaran Midtrans." />
