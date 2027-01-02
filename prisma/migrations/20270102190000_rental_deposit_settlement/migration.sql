@@ -52,7 +52,7 @@ CREATE TABLE "rental_deposit_deductions" (
   CONSTRAINT "rental_deposit_deductions_pkey" PRIMARY KEY ("id")
 );
 
-CREATE UNIQUE INDEX "rental_deposit_receipts_org_method_reference_key" ON "rental_deposit_receipts"("organizationId", "method", "referenceNumber") WHERE "referenceNumber" IS NOT NULL;
+CREATE UNIQUE INDEX "rental_deposit_receipts_org_method_reference_key" ON "rental_deposit_receipts"("organizationId", "method", "referenceNumber");
 CREATE UNIQUE INDEX "rental_deposit_receipts_receiptNumber_key" ON "rental_deposit_receipts"("receiptNumber");
 CREATE UNIQUE INDEX "rental_deposit_receipts_idempotencyKey_key" ON "rental_deposit_receipts"("idempotencyKey");
 CREATE INDEX "rental_deposit_receipts_organizationId_receivedAt_idx" ON "rental_deposit_receipts"("organizationId", "receivedAt");
