@@ -126,6 +126,11 @@ export async function recordRentalDepositReceipt(input: {
     if (!rental || !["active", "expired", "terminated"].includes(rental.status)) throw new Error("Kontrak tidak ditemukan atau belum aktif.");
     const settlement = await tx.rentalDepositSettlement.findUnique({ where: { rentalId: rental.id } });
     if (settlement && settlement.status !== "rejected") throw new Error("Penerimaan deposit dikunci setelah settlement diajukan. Tolak settlement terlebih dahulu jika perlu koreksi.");
+    const raced = await tx.rentalDepositReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+    if (raced) {
+      assertSameReceipt(raced);
+      return raced;
+    }
     if (input.referenceNumber?.trim()) {
       const duplicateReference = await tx.rentalDepositReceipt.findFirst({
         where: { organizationId: input.organizationId, method, referenceNumber: input.referenceNumber.trim() },
@@ -135,11 +140,6 @@ export async function recordRentalDepositReceipt(input: {
     const receipts = await tx.rentalDepositReceipt.findMany({ where: { rentalId: rental.id, voidedAt: null }, select: { amount: true } });
     const receivedBefore = receipts.reduce((sum, receipt) => sum + amountCents(receipt.amount), 0n);
     if (receivedBefore + cents > amountCents(rental.depositAmount)) throw new Error("Total penerimaan akan melebihi nilai deposit pada kontrak.");
-    const raced = await tx.rentalDepositReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
-    if (raced) {
-      assertSameReceipt(raced);
-      return raced;
-    }
     const receipt = await tx.rentalDepositReceipt.create({ data: {
       organizationId: input.organizationId, rentalId: rental.id,
       receiptNumber: `DPR-${new Date().toISOString().slice(0,10).replaceAll("-", "")}-${randomUUID().slice(0,8).toUpperCase()}`,
