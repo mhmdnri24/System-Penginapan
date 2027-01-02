@@ -1,4 +1,4 @@
-import { Form, Link, redirect, useActionData, useNavigation } from "react-router";
+import { Form, redirect, useActionData, useNavigation } from "react-router";
 import type { Route } from "./+types/portal-account";
 import { requireResidentPortalSession } from "../lib/portal-session.server";
 import { prisma } from "../lib/db.server";
@@ -47,7 +47,7 @@ export default function ResidentPortalAccount({ loaderData }: Route.ComponentPro
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8">
       <div className="mx-auto max-w-lg space-y-5">
-        <Link to="/portal" className="text-sm font-semibold text-emerald-800">← Kembali ke portal</Link>
+        <a href="/portal" className="inline-flex min-h-10 items-center text-sm font-semibold text-emerald-800">← Kembali ke portal</a>
         <div><p className="text-xs font-semibold tracking-wider text-emerald-700">PENGATURAN AKUN</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Ganti Password</h1><p className="mt-1 text-sm text-slate-500">{loaderData.residentName}</p></div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           {result?.error && <div role="alert" className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{result.error}</div>}
