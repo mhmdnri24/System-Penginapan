@@ -20,7 +20,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (typeof url !== "string") throw new Response("Kode QR belum tersedia.", { status: 404 });
   try {
     const image = await getMidtransCoreQrImage(url);
-    return new Response(image.bytes, {
+    return new Response(new Uint8Array(image.bytes), {
       headers: { "Content-Type": image.contentType, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
     });
   } catch {
