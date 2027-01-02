@@ -6,8 +6,9 @@ import { calculateDepositSettlement, fromDepositCents, toDepositCents } from "./
 const METHODS = ["cash", "bank_transfer", "virtual_account", "ewallet", "qris", "other"] as const;
 type DepositMethod = typeof METHODS[number];
 
-function assertMethod(value: string): asserts value is DepositMethod {
+function assertMethod(value: string): DepositMethod {
   if (!METHODS.includes(value as DepositMethod)) throw new Error("Metode penerimaan/pengembalian deposit tidak valid.");
+  return value as DepositMethod;
 }
 
 function amountCents(value: { toString(): string }) {
@@ -242,7 +243,7 @@ export async function completeRentalDepositSettlement(input: {
 }) {
   const method = input.method;
   if (method) assertMethod(method);
-  const payoutMethod: DepositMethod | null = method ?? null;
+  const payoutMethod: DepositMethod | null = method ? assertMethod(method) : null;
   if (input.reference && input.reference.length > 120) throw new Error("Referensi pembayaran maksimal 120 karakter.");
   return prisma.$transaction(async (tx) => {
     const found = await tx.rentalDepositSettlement.findFirst({ where: { id: input.settlementId, organizationId: input.organizationId }, select: { rentalId: true } });
