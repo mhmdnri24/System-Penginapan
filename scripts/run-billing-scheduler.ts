@@ -1,5 +1,5 @@
 import { prisma } from "../app/lib/db.server";
-import { todayInTimezone } from "../app/modules/billing/services/billing-calendar.server";
+import { scheduledBillingAnchor, todayInTimezone } from "../app/modules/billing/services/billing-calendar.server";
 import { runScheduledBilling } from "../app/modules/billing/services/billing-invoice.server";
 
 async function main() {
@@ -31,17 +31,15 @@ async function main() {
     const offsetDays = property.settings?.invoiceGenerationOffsetDays ?? 3;
 
     try {
-      const { scheduledBillingAnchor } = await import(
-        "../app/modules/billing/services/billing-calendar.server"
-      );
       if (!scheduledBillingAnchor(runDate, anchorDay, offsetDays)) continue;
 
       dueCount += 1;
       const result = await runScheduledBilling(property.id, runDate);
       if (result.status === "completed" || result.status === "completed_with_errors") {
         completedCount += 1;
+        failedCount += result.failedCount;
       } else {
-        failedCount += 1;
+        failedCount += Math.max(1, result.failedCount);
       }
       process.stdout.write(
         JSON.stringify({
@@ -55,7 +53,6 @@ async function main() {
           failedCount: result.failedCount,
         }) + "\n",
       );
-      if (result.status !== "completed") failedCount += 0;
     } catch (error) {
       failedCount += 1;
       process.stderr.write(
