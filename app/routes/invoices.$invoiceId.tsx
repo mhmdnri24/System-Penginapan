@@ -25,7 +25,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     include: {
       items: { orderBy: { createdAt: "asc" } },
       penalties: { orderBy: { assessedAt: "desc" } },
-      allocations: { orderBy: { createdAt: "desc" }, include: { payment: { include: { refunds: { where: { invoiceId: params.invoiceId }, orderBy: { createdAt: "desc" } }, gatewayTransactions: { where: { provider: "midtrans" }, orderBy: { createdAt: "desc" }, take: 1 } } } },
+      allocations: { orderBy: { createdAt: "desc" }, include: { payment: { include: { refunds: { where: { invoiceId: params.invoiceId }, orderBy: { createdAt: "desc" } }, gatewayTransactions: { where: { provider: "midtrans" }, orderBy: { createdAt: "desc" }, take: 1 } } } } },
       rental: {
         include: {
           property: { select: { name: true } },
@@ -123,7 +123,7 @@ export default function InvoiceDetailPage({ loaderData }: Route.ComponentProps) 
                 {invoice.payments.flatMap((payment) => payment.refunds.map((refund) => (
                   <div key={refund.id} className="rounded-2xl border border-stone-200 p-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{payment.number} · {refund.amount}</span><Badge tone={refund.status === "succeeded" ? "mint" : refund.status === "failed" || refund.status === "rejected" ? "blush" : "cream"}>{refund.status.replaceAll("_", " ")}</Badge></div>
-                    <p className="mt-1 text-xs text-stone-500">Diajukan {refund.createdAt}{refund.bankConfirmedAt !== "—" ? \` · Dikonfirmasi \${refund.bankConfirmedAt}\` : ""}</p>
+                    <p className="mt-1 text-xs text-stone-500">Diajukan {refund.createdAt}{refund.bankConfirmedAt !== "—" ? ` · Dikonfirmasi ${refund.bankConfirmedAt}` : ""}</p>
                     <p className="mt-2 text-sm">{refund.reason}</p>
                     {refund.failureReason && <p className="mt-1 text-xs text-rose-600">{refund.failureReason}</p>}
                   </div>
