@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Prisma } from "../../../generated/prisma/client.js";
+import type { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../../lib/db.server";
 import { calculateDepositSettlement, fromDepositCents, toDepositCents } from "./rental-deposit-settlement-calculation";
 
@@ -46,7 +46,7 @@ export async function listRentalDepositSettlements(organizationId: string) {
     take: 100,
   });
   return rentals.map((rental) => ({
-    id: rental.id, code: rental.rentalCode, status: rental.status,
+    id: rental.id, idempotencyKey: randomUUID(), code: rental.rentalCode, status: rental.status,
     property: rental.property.name, room: rental.room.name ?? rental.room.code,
     resident: rental.residents[0]?.resident.fullName ?? "Penghuni tidak ditemukan",
     contractedDeposit: rental.depositAmount.toString(),
