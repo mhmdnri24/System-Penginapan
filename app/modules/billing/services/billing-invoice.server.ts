@@ -396,60 +396,88 @@ export async function runPropertyBilling(propertyId: string, billingDate: string
     if (renewed.count !== 1) throw new BillingRunLeaseLostError();
   };
 
-  const rentals = await prisma.rental.findMany({
-    where: {
-      propertyId,
-      status: "active",
-      startDate: { lte: date },
-      OR: [{ endDate: null }, { endDate: { gt: date } }],
-    },
-    select: { id: true },
-  });
 
-  let generatedCount = 0;
-  let skippedCount = 0;
-  const errors: Array<{ rentalId: string; message: string }> = [];
-  for (const rental of rentals) {
-    // A heartbeat failure is fatal; do not continue without a valid lease.
-    await heartbeat();
-    try {
-      const invoice = await generateRecurringInvoice(rental.id, date, issueDate);
-      if (invoice.invoiceType === "recurring" || invoice.invoiceType === "final") generatedCount += 1;
-      else skippedCount += 1;
-    } catch (error) {
-      if (error instanceof BillingRunLeaseLostError) throw error;
-      errors.push({ rentalId: rental.id, message: error instanceof Error ? error.message : "Unknown error" });
+  let heartbeatError: unknown = null;
+  let heartbeatInFlight = false;
+  const heartbeatTimer = setInterval(() => {
+    if (heartbeatInFlight || heartbeatError) return;
+    heartbeatInFlight = true;
+    void heartbeat()
+      .catch((error) => {
+        heartbeatError = error;
+      })
+      .finally(() => {
+        heartbeatInFlight = false;
+      });
+  }, Math.floor(BILLING_RUN_LEASE_DURATION_MS / 3));
+
+  try {
+    const rentals = await prisma.rental.findMany({
+      where: {
+        propertyId,
+        status: "active",
+        startDate: { lte: date },
+        OR: [{ endDate: null }, { endDate: { gt: date } }],
+      },
+      select: { id: true },
+    });
+  
+    let generatedCount = 0;
+    let skippedCount = 0;
+    const errors: Array<{ rentalId: string; message: string }> = [];
+    for (const rental of rentals) {
+      // A heartbeat failure is fatal; do not continue without a valid lease.
+      if (heartbeatError) throw heartbeatError;
+      await heartbeat();
+      try {
+        const invoice = await generateRecurringInvoice(rental.id, date, issueDate);
+        if (invoice.invoiceType === "recurring" || invoice.invoiceType === "final") generatedCount += 1;
+        else skippedCount += 1;
+      } catch (error) {
+        if (error instanceof BillingRunLeaseLostError) throw error;
+        errors.push({ rentalId: rental.id, message: error instanceof Error ? error.message : "Unknown error" });
+      }
     }
+  
+    if (heartbeatError) throw heartbeatError;
+    if (heartbeatInFlight) {
+      while (heartbeatInFlight) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    }
+    if (heartbeatError) throw heartbeatError;
+
+    const completedAt = new Date();
+    const finished = await prisma.billingRun.updateMany({
+      where: {
+        id: run.id,
+        status: "running",
+        leaseToken,
+        leaseExpiresAt: { gt: completedAt },
+      },
+      data: {
+        totalRentals: rentals.length,
+        generatedCount,
+        skippedCount,
+        failedCount: errors.length,
+        errorSummary: errors.length ? errors : undefined,
+        status: errors.length ? (generatedCount ? "completed_with_errors" : "failed") : "completed",
+        completedAt,
+        leaseOwner: null,
+        leaseToken: null,
+        leaseExpiresAt: null,
+        heartbeatAt: completedAt,
+      },
+    });
+    if (finished.count !== 1) throw new BillingRunLeaseLostError();
+  
+    const completed = await prisma.billingRun.findUnique({ where: { id: run.id } });
+    if (!completed) throw new Error("BillingRun tidak ditemukan setelah proses selesai.");
+    return completed;
   }
-
-  const completedAt = new Date();
-  const finished = await prisma.billingRun.updateMany({
-    where: {
-      id: run.id,
-      status: "running",
-      leaseToken,
-      leaseExpiresAt: { gt: completedAt },
-    },
-    data: {
-      totalRentals: rentals.length,
-      generatedCount,
-      skippedCount,
-      failedCount: errors.length,
-      errorSummary: errors.length ? errors : undefined,
-      status: errors.length ? (generatedCount ? "completed_with_errors" : "failed") : "completed",
-      completedAt,
-      leaseOwner: null,
-      leaseToken: null,
-      leaseExpiresAt: null,
-      heartbeatAt: completedAt,
-    },
-  });
-  if (finished.count !== 1) throw new BillingRunLeaseLostError();
-
-  const completed = await prisma.billingRun.findUnique({ where: { id: run.id } });
-  if (!completed) throw new Error("BillingRun tidak ditemukan setelah proses selesai.");
-  return completed;
-}
+  } finally {
+    clearInterval(heartbeatTimer);
+  }
 
 
 /** Run the scheduled job H-N days before the next billing anchor. */
