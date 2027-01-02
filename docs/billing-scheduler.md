@@ -49,7 +49,7 @@ The integration test creates and drops a uniquely named temporary-purpose table 
 
 - The runner is safe to invoke on non-generation dates; those properties are skipped.
 - Invoice generation continues to use the existing `BillingRun` idempotency key and the unique rental/billing-period invoice constraint.
-- Each `BillingRun` is claimed with one conditional database update. A five-minute lease carries a unique ownership token; the worker renews it before each rental and may finalize the run only while it still owns an unexpired lease.
+- Each `BillingRun` is claimed with one conditional database update. A five-minute lease carries a unique ownership token; the worker renews it periodically (every one-third of the lease duration) and before each rental and may finalize the run only while it still owns an unexpired lease.
 - A second scheduler encountering an active lease reports the property as `busy` and does not process it. Expired leases, legacy `running` rows without a lease, failed runs, and `completed_with_errors` runs are eligible for recovery/retry. Fully completed runs are immutable to the scheduler.
 - If a worker crashes, recovery is possible after the five-minute lease expires. An old worker cannot heartbeat or finalize after another worker has acquired a new token.
 - The lease protects the billing-run orchestration. Invoice-level idempotency remains backed by the unique `(rentalId, billingPeriodId)` constraint.
