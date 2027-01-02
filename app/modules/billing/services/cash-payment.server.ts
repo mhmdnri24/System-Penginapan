@@ -122,7 +122,7 @@ export async function recordCashPayment(input: {
         where: { idempotencyKey: input.idempotencyKey },
         include: { allocations: { select: { invoiceId: true } } },
       });
-      if (raced && raced.organizationId === input.organizationId &&
+      if (raced && raced.organizationId === input.organizationId && raced.method === "cash" &&
           raced.allocations.some((allocation) => allocation.invoiceId === input.invoiceId)) {
         return { paymentId: raced.id, paymentNumber: raced.paymentNumber, reused: true };
       }
