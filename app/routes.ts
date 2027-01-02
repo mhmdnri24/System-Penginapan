@@ -85,5 +85,4 @@ export default [
   route("logout", "routes/auth/logout.tsx"),
   route("api/webhooks/midtrans", "routes/api.webhooks.midtrans.ts"),
   route("api/webhooks/ttlock", "routes/api.webhooks.ttlock.ts"),
-  route("api/invoices/:invoiceId/pay", "routes/api.invoices.$invoiceId.pay.ts"),
 ] satisfies RouteConfig;
