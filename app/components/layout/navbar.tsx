@@ -49,7 +49,7 @@ export function Navbar({ auth }: Props) {
   return (
     <header className="sticky top-0 z-40 border-b border-white/70 bg-white/75 px-3 py-3 backdrop-blur-xl sm:px-5">
       <nav aria-label="Navigasi utama" className="mx-auto flex max-w-[1540px] items-center gap-3">
-        <Link to="/" aria-label="Beranda" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-2xl font-bold italic text-white shadow-lg shadow-emerald-500/20">
+        <Link to="/" aria-label="Beranda" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#75a94a] to-[#4a8216] text-2xl font-bold italic text-white shadow-lg shadow-[#4a8216]/20">
           P
         </Link>
 
@@ -95,7 +95,7 @@ export function Navbar({ auth }: Props) {
 
         <div className="relative shrink-0" ref={profileRef}>
           <button type="button" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} className="flex items-center gap-2 rounded-full border border-slate-100 bg-white py-1 pl-1 pr-3 shadow-sm transition hover:shadow-md">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-100 font-bold text-emerald-800">
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-[#e8f2dc] font-bold text-[#3e6e12]">
               {auth.user.name.slice(0, 1).toUpperCase()}
             </span>
             <span className="hidden max-w-40 text-left leading-tight md:block">
@@ -109,7 +109,7 @@ export function Navbar({ auth }: Props) {
               <div className="mb-2 border-b border-slate-100 px-2 py-2">
                 <p className="font-bold text-slate-800">{auth.user.name}</p>
                 <p className="text-xs text-slate-500">{auth.user.email}</p>
-                <p className="mt-1 text-xs font-semibold text-emerald-700">{auth.organization.name}</p>
+                <p className="mt-1 text-xs font-semibold text-[#4a8216]">{auth.organization.name}</p>
               </div>
               <Form method="post" action="/logout">
                 <Button type="submit" variant="danger" className="w-full" size="sm">
@@ -120,7 +120,7 @@ export function Navbar({ auth }: Props) {
           )}
         </div>
 
-        <button type="button" onClick={() => setMobileOpen((value) => !value)} aria-label="Menu" aria-expanded={mobileOpen} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-emerald-700 shadow-sm xl:hidden">
+        <button type="button" onClick={() => setMobileOpen((value) => !value)} aria-label="Menu" aria-expanded={mobileOpen} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-[#4a8216] shadow-sm xl:hidden">
           <Icon className="h-5 w-5" d={mobileOpen ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"} />
         </button>
       </nav>
