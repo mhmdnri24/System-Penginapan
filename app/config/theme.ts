@@ -2,7 +2,7 @@
 export const accentPresets = {
   biru: "#1E9BFF",
   oranye: "#FD8F4A",
-  hijau: "#12A871",
+  hijau: "#4a8216",
   ungu: "#7C5CFF",
   merah: "#F4516C",
 } as const;
