@@ -15,7 +15,7 @@ type Options = {
 };
 type Values = {
   rentalCode: string; propertyId: string; roomId: string; startDate: string; endDate: string | null;
-  rentalPrice: number; depositAmount: number; notes: string | null; resident: { id: string } | null;
+  depositAmount: number; notes: string | null; resident: { id: string } | null;
 };
 type Props = { options: Options; value?: Values; busy: boolean; cancelTo: string };
 
@@ -75,7 +75,13 @@ export function RentalForm({ options, value, busy, cancelTo }: Props) {
         <Field label="Tanggal akhir" hint="Kosongkan untuk kontrak tanpa batas akhir. Tanggal akhir tidak termasuk hari sewa."><Input name="endDate" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} /></Field>
       </Section>
       <Section title="Nilai kontrak" description="Harga dan deposit disimpan sebagai snapshot kontrak sewa.">
-        <Field label="Harga sewa bulanan" required><Input name="rentalPrice" type="number" min="1" step="0.01" defaultValue={value?.rentalPrice ?? ""} required suffix="IDR" /></Field>
+        <Field label="Harga sewa bulanan" required hint="Otomatis mengikuti harga bulanan pada master kamar yang dipilih. Ubah harga melalui menu Kamar.">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900">
+            {selectedRoom
+              ? new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(selectedRoom.monthlyPrice)
+              : "Pilih kamar terlebih dahulu"}
+          </div>
+        </Field>
         <Field label="Deposit"><Input name="depositAmount" type="number" min="0" step="0.01" defaultValue={value?.depositAmount ?? 0} suffix="IDR" /></Field>
         <Field label="Catatan"><Input name="notes" defaultValue={value?.notes ?? ""} placeholder="Catatan kontrak (opsional)" /></Field>
       </Section>
