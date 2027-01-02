@@ -10,8 +10,8 @@ import { PERMISSION_DEFINITIONS } from "../lib/permissions.server";
 import { Building } from "lucide-react";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const smartLockPermissions = PERMISSION_DEFINITIONS.filter(([code]) => code.startsWith("smart_lock."));
-  await Promise.all(smartLockPermissions.map(([code, module, name]) =>
+  const modulePermissions = PERMISSION_DEFINITIONS.filter(([code]) => code.startsWith("smart_lock.") || code.startsWith("deposits."));
+  await Promise.all(modulePermissions.map(([code, module, name]) =>
     prisma.permission.upsert({ where: { code }, update: { module, name }, create: { code, module, name } }),
   ));
   const auth = await requireUser(request);

@@ -8,11 +8,16 @@ import {
 export default [
   layout("routes/admin-layout.tsx", [
     index("routes/dashboard.tsx"),
-    route("reservasi", "routes/placeholder.tsx", { id: "reservasi" }),
+    route("reservasi", "routes/rentals/rentals._index.tsx", { id: "reservasi" }),
+    route("reservasi/baru", "routes/rentals/rentals.new.tsx", { id: "reservasi-new" }),
+    route("reservasi/:rentalId", "routes/rentals/$rental-id.tsx", { id: "reservasi-detail" }),
+    route("reservasi/:rentalId/edit", "routes/rentals/$rental-id.edit.tsx", { id: "reservasi-edit" }),
 
  
      
     route("pembayaran", "routes/pembayaran.tsx"),
+    route("refunds", "routes/refunds.tsx", { id: "refunds" }),
+    route("deposit-settlement", "routes/deposit-settlement.tsx", { id: "deposit-settlement" }),
     route("laporan", "routes/placeholder.tsx", { id: "laporan" }),
     route("pengaturan", "routes/placeholder.tsx", { id: "pengaturan" }),
     route("pengaturan/organisasi", "routes/organization-settings.tsx", { id: "organization-settings" }),
@@ -42,7 +47,8 @@ export default [
       { id: "properti-edit" },
     ),
 
-    route("tagihan", "routes/placeholder.tsx", { id: "tagihan" }),
+    route("tagihan", "routes/invoices.tsx", { id: "tagihan" }),
+    route("tagihan/:invoiceId", "routes/invoices.$invoiceId.tsx", { id: "invoice-detail" }),
     route("utilitas", "routes/utilities/utilities._index.tsx", { id: "utilitas" }),
     route("smart-lock", "routes/smart-lock/smart-lock._index.tsx", { id: "smart-lock" }),
     route("pengaturan/billing", "routes/billing-settings.tsx", {
