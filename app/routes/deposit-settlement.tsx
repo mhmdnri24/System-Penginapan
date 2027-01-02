@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { data, Form, redirect, useActionData } from "react-router";
 import { PageHeader } from "../components/page-header";
 import { Badge, Button, Card } from "../components/ui";
@@ -108,7 +107,7 @@ export default function DepositSettlementPage({ loaderData }: Route.ComponentPro
             {rental.receipts.length > 0 && <div><h3 className="mb-2 text-sm font-semibold">Riwayat penerimaan</h3><div className="space-y-2">{rental.receipts.map((receipt) => <div key={receipt.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-stone-100 p-3 text-sm"><div><p className="font-semibold">{receipt.number} · {money(receipt.amount)}</p><p className="text-xs text-stone-500">{methodLabel[receipt.method] ?? receipt.method} · {receipt.reference ?? "Tanpa referensi"} · {new Date(receipt.receivedAt).toLocaleString("id-ID")}</p>{receipt.notes && <p className="text-xs text-stone-500">{receipt.notes}</p>}</div></div>)}</div></div>}
             {canRecord && <details className="rounded-xl border border-stone-200 p-4"><summary className="cursor-pointer text-sm font-semibold">Catat penerimaan deposit</summary>
               <Form method="post" className="mt-3 grid gap-3 sm:grid-cols-2">
-                <input type="hidden" name="intent" value="receipt"/><input type="hidden" name="rentalId" value={rental.id}/><input type="hidden" name="idempotencyKey" value={randomUUID()}/>
+                <input type="hidden" name="intent" value="receipt"/><input type="hidden" name="rentalId" value={rental.id}/><input type="hidden" name="idempotencyKey" value={rental.idempotencyKey}/>
                 <label className="text-xs text-stone-600">Nominal diterima<input name="amount" type="number" min="1" step="0.01" max={Math.max(0, contracted - received)} required className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
                 <label className="text-xs text-stone-600">Metode<select name="method" required className="mt-1 w-full rounded-xl border px-3 py-2 text-sm">{methods.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label className="text-xs text-stone-600">Tanggal diterima<input name="receivedAt" type="datetime-local" defaultValue={localDateTimeInput()} required className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
