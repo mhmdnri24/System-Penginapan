@@ -96,8 +96,11 @@ export async function recordRentalDepositReceipt(input: {
   if (!input.idempotencyKey || input.idempotencyKey.length > 120) throw new Error("Kunci idempotensi tidak valid.");
   if (input.referenceNumber && input.referenceNumber.length > 120) throw new Error("Nomor referensi maksimal 120 karakter.");
   if (input.notes && input.notes.length > 500) throw new Error("Catatan maksimal 500 karakter.");
-  const receivedAt = new Date(input.receivedAt);
-  if (!input.receivedAt || Number.isNaN(receivedAt.getTime())) throw new Error("Tanggal penerimaan deposit tidak valid.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.receivedAt)) throw new Error("Tanggal penerimaan deposit tidak valid.");
+  const receivedAt = new Date(input.receivedAt + "T00:00:00.000Z");
+  if (Number.isNaN(receivedAt.getTime()) || receivedAt.toISOString().slice(0, 10) !== input.receivedAt) {
+    throw new Error("Tanggal penerimaan deposit tidak valid.");
+  }
 
   const existing = await prisma.rentalDepositReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
   const assertSameReceipt = (receipt: { organizationId: string; rentalId: string; amount: { toString(): string }; method: string; referenceNumber: string | null }) => {
