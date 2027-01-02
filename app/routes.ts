@@ -69,6 +69,7 @@ export default [
     route("tamu", "routes/residents/residents._index.tsx", { id: "penghuni-index" }),
     route("penghuni/baru", "routes/residents/residents.new.tsx", { id: "penghuni-new" }),
     route("penghuni/:residentId", "routes/residents/$resident-id.tsx", { id: "penghuni-detail" }),
+    route("penghuni/:residentId/portal-access", "routes/resident-portal-access.tsx", { id: "resident-portal-access" }),
     route("penghuni/:residentId/edit", "routes/residents/$resident-id.edit.tsx", { id: "penghuni-edit" }),
 
   ]),
