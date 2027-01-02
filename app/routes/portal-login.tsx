@@ -1,17 +1,29 @@
-import { Form, redirect, useActionData, useNavigation } from "react-router";
+import { data, Form, redirect, useActionData, useNavigation } from "react-router";
 import type { Route } from "./+types/portal-login";
 import { prisma } from "../lib/db.server";
 import { verifyPassword } from "../lib/password.server";
-import { commitResidentPortalSession, getResidentPortalSession } from "../lib/portal-session.server";
+import { commitResidentPortalSession, destroyResidentPortalSession, getResidentPortalSession } from "../lib/portal-session.server";
 
 function safeReturnTo(value: FormDataEntryValue | null) {
-  if (typeof value !== "string" || !value.startsWith("/portal") || value.startsWith("//")) return "/portal";
+  if (typeof value !== "string" || !value.startsWith("/portal") || value.startsWith("//") || value === "/portal/login" || value === "/portal/logout") return "/portal";
   return value;
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
   const session = await getResidentPortalSession(request.headers.get("Cookie"));
-  if (typeof session.get("residentId") === "string") throw redirect("/portal");
+  const residentId = session.get("residentId");
+  const organizationId = session.get("organizationId");
+  if (typeof residentId === "string" && typeof organizationId === "string") {
+    const active = await prisma.resident.findFirst({
+      where: { id: residentId, organizationId, status: "active", user: { isActive: true } },
+      select: { id: true },
+    });
+    if (active) throw redirect("/portal");
+    const url = new URL(request.url);
+    return data({ returnTo: url.searchParams.get("returnTo") ?? "/portal" }, {
+      headers: { "Set-Cookie": await destroyResidentPortalSession(session) },
+    });
+  }
   const url = new URL(request.url);
   return { returnTo: url.searchParams.get("returnTo") ?? "/portal" };
 }
