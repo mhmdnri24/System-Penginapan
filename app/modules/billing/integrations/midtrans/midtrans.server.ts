@@ -366,6 +366,14 @@ export async function processMidtransNotification(payload: MidtransNotification)
 
   try {
     await prisma.$transaction(async (tx) => {
+      // Serialize notifications for the same payment and all payments targeting
+      // the same invoice. This prevents concurrent settlements from allocating
+      // against the same stale outstanding balance.
+      await tx.$queryRaw`SELECT id FROM payments WHERE id = ${gateway.paymentId}::uuid FOR UPDATE`;
+      if (gateway.invoiceId) {
+        await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${gateway.invoiceId}::uuid FOR UPDATE`;
+      }
+
       const currentPayment = await tx.payment.findUnique({ where: { id: gateway.paymentId } });
       const currentGateway = await tx.paymentGatewayTransaction.findUnique({ where: { id: gateway.id } });
       if (!currentPayment || !currentGateway) throw new Error("Data transaksi pembayaran tidak ditemukan.");
