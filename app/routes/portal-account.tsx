@@ -25,8 +25,9 @@ export async function action({ request }: Route.ActionArgs) {
   if (!user || !(await verifyPassword(currentPassword, user.password))) {
     return { error: "Password saat ini tidak benar." };
   }
+  const passwordHash = await hashPassword(newPassword);
   await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: user.id }, data: { password: await hashPassword(newPassword) } });
+    await tx.user.update({ where: { id: user.id }, data: { password: passwordHash } });
     await tx.activityLog.create({
       data: {
         organizationId: resident.organizationId, userId: user.id,
