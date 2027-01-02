@@ -20,7 +20,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     canManage: auth.permissions.includes("deposits.manage"),
     canApprove: auth.permissions.includes("deposits.approve"),
     currentUserId: auth.user.id,
-    receivedAtDefault: new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16),
+    receivedAtDefault: new Date().toISOString().slice(0, 10),
   };
 }
 
@@ -104,13 +104,13 @@ export default function DepositSettlementPage({ loaderData }: Route.ComponentPro
               <div className="rounded-xl bg-stone-50 p-3"><p className="text-xs text-stone-500">Deposit diterima</p><p className="mt-1 font-bold">{money(rental.receivedAmount)}</p></div>
               <div className="rounded-xl bg-stone-50 p-3"><p className="text-xs text-stone-500">Belum diterima</p><p className="mt-1 font-bold">{money(Math.max(0, contracted - received))}</p></div>
             </div>
-            {rental.receipts.length > 0 && <div><h3 className="mb-2 text-sm font-semibold">Riwayat penerimaan</h3><div className="space-y-2">{rental.receipts.map((receipt) => <div key={receipt.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-stone-100 p-3 text-sm"><div><p className="font-semibold">{receipt.number} · {money(receipt.amount)}</p><p className="text-xs text-stone-500">{methodLabel[receipt.method] ?? receipt.method} · {receipt.reference ?? "Tanpa referensi"} · {new Date(receipt.receivedAt).toLocaleString("id-ID")}</p><p className="text-xs text-stone-400">Dicatat oleh {receipt.recordedBy}</p>{receipt.notes && <p className="text-xs text-stone-500">{receipt.notes}</p>}</div></div>)}</div></div>}
+            {rental.receipts.length > 0 && <div><h3 className="mb-2 text-sm font-semibold">Riwayat penerimaan</h3><div className="space-y-2">{rental.receipts.map((receipt) => <div key={receipt.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-stone-100 p-3 text-sm"><div><p className="font-semibold">{receipt.number} · {money(receipt.amount)}</p><p className="text-xs text-stone-500">{methodLabel[receipt.method] ?? receipt.method} · {receipt.reference ?? "Tanpa referensi"} · {new Date(receipt.receivedAt).toLocaleDateString("id-ID", { timeZone: "UTC" })}</p><p className="text-xs text-stone-400">Dicatat oleh {receipt.recordedBy}</p>{receipt.notes && <p className="text-xs text-stone-500">{receipt.notes}</p>}</div></div>)}</div></div>}
             {canRecord && <details className="rounded-xl border border-stone-200 p-4"><summary className="cursor-pointer text-sm font-semibold">Catat penerimaan deposit</summary>
               <Form method="post" className="mt-3 grid gap-3 sm:grid-cols-2">
                 <input type="hidden" name="intent" value="receipt"/><input type="hidden" name="rentalId" value={rental.id}/><input type="hidden" name="idempotencyKey" value={rental.idempotencyKey}/>
                 <label className="text-xs text-stone-600">Nominal diterima<input name="amount" type="number" min="1" step="0.01" max={Math.max(0, contracted - received)} required className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
                 <label className="text-xs text-stone-600">Metode<select name="method" required className="mt-1 w-full rounded-xl border px-3 py-2 text-sm">{methods.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-                <label className="text-xs text-stone-600">Tanggal diterima<input name="receivedAt" type="datetime-local" defaultValue={receivedAtDefault} required className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                <label className="text-xs text-stone-600">Tanggal diterima<input name="receivedAt" type="date" defaultValue={receivedAtDefault} required className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
                 <label className="text-xs text-stone-600">Nomor referensi / bukti<input name="referenceNumber" maxLength={120} className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" placeholder="Nomor transfer / kuitansi"/></label>
                 <label className="text-xs text-stone-600 sm:col-span-2">Catatan<input name="notes" maxLength={500} className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
                 <div className="sm:col-span-2"><Button type="submit">Simpan kuitansi deposit</Button></div>
