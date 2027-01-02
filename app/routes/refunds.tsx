@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Form, redirect } from "react-router";
+import { Form, redirect, useActionData } from "react-router";
 import { PageHeader } from "../components/page-header";
 import { requirePermission } from "../lib/auth.server";
 import { prisma } from "../lib/db.server";
@@ -45,6 +45,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
   return {
     canRefund: auth.permissions.includes("payments.refund"),
+    currentUserId: auth.user.id,
     payments: payments.filter((p) => p.gatewayTransactions[0]?.externalTransactionId && p.allocations.length > 0)
       .map((p) => ({
         id: p.id, paymentNumber: p.paymentNumber, resident: p.resident.fullName,
@@ -52,7 +53,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         idempotencyKey: `refund-${randomUUID()}`,
       })),
     refunds: refunds.map((r) => ({
-      id: r.id, paymentNumber: r.payment.paymentNumber, resident: r.payment.resident.fullName,
+      id: r.id, requestedById: r.requestedById, paymentNumber: r.payment.paymentNumber, resident: r.payment.resident.fullName,
       amount: money(r.amount.toString()), reason: r.reason, status: r.status,
       statusLabel: statusLabel[r.status] ?? r.status, requestedBy: r.requestedBy.name,
       approvedBy: r.approvedBy?.name ?? "—", refundKey: r.refundKey,
@@ -91,10 +92,12 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function RefundsPage({ loaderData }: Route.ComponentProps) {
-  const { refunds, payments, canRefund } = loaderData;
+  const { refunds, payments, canRefund, currentUserId } = loaderData;
+  const actionData = useActionData<typeof action>();
   return (
     <>
       <PageHeader title="Refund Pembayaran" description="Ajukan, setujui, dan pantau pengembalian dana pembayaran Midtrans." />
+      {actionData?.error && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionData.error}</div>}
       {canRefund && (
         <section className="raised rounded-3xl p-5 mb-6">
           <h2 className="font-bold mb-3">Buat Permintaan Refund</h2>
@@ -124,10 +127,10 @@ export default function RefundsPage({ loaderData }: Route.ComponentProps) {
               <td className="p-4"><p className="font-semibold">{refund.paymentNumber}</p><p className="text-xs text-stone-500">{refund.resident}</p><p className="text-[11px] text-stone-400">{refund.refundKey}</p></td>
               <td className="p-4 font-semibold whitespace-nowrap">{refund.amount}</td><td className="p-4 min-w-48">{refund.reason}{refund.failureReason && <p className="text-xs text-rose-600 mt-1">{refund.failureReason}</p>}</td>
               <td className="p-4 whitespace-nowrap">{refund.statusLabel}</td><td className="p-4 text-xs">{refund.requestedBy}<br/>→ {refund.approvedBy}</td>
-              <td className="p-4">{canRefund && refund.status === "pending_approval" && refund.requestedBy !== "—" ? <div className="flex flex-col gap-2">
+              <td className="p-4">{canRefund && refund.status === "pending_approval" && refund.requestedById !== currentUserId ? <div className="flex flex-col gap-2">
                 <Form method="post"><input type="hidden" name="intent" value="approve"/><input type="hidden" name="refundId" value={refund.id}/><button className="rounded-lg bg-emerald-700 text-white px-3 py-2 text-xs">Setujui & Kirim</button></Form>
                 <Form method="post" className="flex gap-1"><input type="hidden" name="intent" value="reject"/><input type="hidden" name="refundId" value={refund.id}/><input name="reason" required minLength={5} placeholder="Alasan penolakan" className="w-32 rounded-lg border px-2 py-1 text-xs"/><button className="rounded-lg border px-2 py-1 text-xs">Tolak</button></Form>
-              </div> : "—"}</td>
+              </div> : refund.status === "pending_approval" && refund.requestedById === currentUserId ? "Menunggu persetujuan pengguna lain" : "—"}</td>
             </tr>)}</tbody>
           </table></div>
         )}
