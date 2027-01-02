@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../../lib/db.server";
 import { calculateDepositSettlement, fromDepositCents, toDepositCents } from "./rental-deposit-settlement-calculation";
 
@@ -242,6 +242,7 @@ export async function completeRentalDepositSettlement(input: {
 }) {
   const method = input.method;
   if (method) assertMethod(method);
+  const payoutMethod: DepositMethod | null = method ?? null;
   if (input.reference && input.reference.length > 120) throw new Error("Referensi pembayaran maksimal 120 karakter.");
   return prisma.$transaction(async (tx) => {
     const found = await tx.rentalDepositSettlement.findFirst({ where: { id: input.settlementId, organizationId: input.organizationId }, select: { rentalId: true } });
@@ -254,7 +255,7 @@ export async function completeRentalDepositSettlement(input: {
     }
     const updated = await tx.rentalDepositSettlement.update({ where: { id: current.id }, data: {
       status: "paid", paidById: input.paidById, paidAt: new Date(),
-      payoutMethod: method ?? null, payoutReference: input.reference?.trim() || null,
+      payoutMethod, payoutReference: input.reference?.trim() || null,
     } });
     await logDeposit(tx, { organizationId: input.organizationId, userId: input.paidById,
       action: "rental.deposit.settlement.paid", entityType: "RentalDepositSettlement", entityId: current.id,
