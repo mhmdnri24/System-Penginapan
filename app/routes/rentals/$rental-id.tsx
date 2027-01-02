@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Card } from "../../components/ui";
 import { requirePermission } from "../../lib/auth.server";
 import { activateRental, cancelDraftRental, getRentalActivity, getRentalById, terminateRental } from "./services/rental-service.server";
 import { rentalActor, rentalErrorResponse } from "./rental-helpers";
+import { revokeActiveRentalSmartLockAccess } from "./services/rental-smart-lock-termination.server";
 
 export async function loader({ request, params }: { request: Request; params: { rentalId?: string } }) {
   const auth = await requirePermission(request, "rentals.view");
@@ -22,6 +23,9 @@ export async function action({ request, params }: { request: Request; params: { 
       return redirect(`/reservasi/${params.rentalId}`);
     }
     if (intent === "terminate") {
+      if (auth.permissions.includes("smart_lock.manage")) {
+        await revokeActiveRentalSmartLockAccess(actor, params.rentalId!);
+      }
       const result = await terminateRental(actor, params.rentalId!, {
         effectiveDate: form.get("effectiveDate"),
         reason: form.get("reason"),
@@ -63,7 +67,7 @@ export default function RentalDetailRoute() {
       <h2 className="font-semibold text-rose-700">Akhiri kontrak sewa</h2>
       <p className="sub mt-1 text-stone-600">Terminasi akan menutup kontrak, menghentikan keanggotaan penghuni pada sewa ini, dan membuat tagihan akhir prorata jika periode berjalan belum pernah ditagihkan. Invoice yang sudah terbit tidak diubah otomatis.</p>
       <div className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-        Sebelum terminasi, cabut seluruh PIN/credential aktif dari modul Smart Lock. Deposit tidak otomatis dikembalikan; penyelesaian deposit harus dilakukan terpisah.
+        Sistem akan mencoba mencabut PIN aktif melalui TTLock sebelum menutup kontrak. Lock harus terhubung ke gateway online. Jika pencabutan gagal atau ada akses yang statusnya belum pasti, terminasi dibatalkan dan kontrak tetap aktif. Deposit tetap diselesaikan secara terpisah.
       </div>
       <Form method="post" className="mt-4 grid gap-3 sm:max-w-xl">
         <input type="hidden" name="intent" value="terminate" />
