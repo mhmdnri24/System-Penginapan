@@ -258,7 +258,7 @@ type MidtransCoreChargeResponse = {
   actions?: Array<{ name?: string; url?: string; method?: string }>;
 };
 
-function corePaymentDetails(value: unknown) {
+function corePaymentDetails(value: unknown): { paymentType: string | null; bank: string | null; vaNumber: string | null; qrCodeUrl: string | null; expiryTime: string | null } {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const data = value as Record<string, unknown>;
   return {
