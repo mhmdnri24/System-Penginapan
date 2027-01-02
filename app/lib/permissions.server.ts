@@ -31,6 +31,7 @@ export const PERMISSION_DEFINITIONS = [
   ["rentals.terminate", "rentals", "Akhiri Sewa"],
   ["invoices.view", "invoices", "Lihat Tagihan"],
   ["invoices.create", "invoices", "Buat Tagihan"],
+  ["invoices.late_fee.reverse", "invoices", "Batalkan Denda Keterlambatan"],
   ["billing.settings.view", "billing", "Lihat Pengaturan Billing"],
   ["billing.settings.manage", "billing", "Kelola Pengaturan Billing"],
   ["billing.runs.execute", "billing", "Jalankan Billing Otomatis"],

@@ -580,12 +580,37 @@ model Invoice {
   rental              Rental                      @relation(fields: [rentalId], references: [id], onDelete: Restrict)
   billingPeriod       BillingPeriod               @relation(fields: [billingPeriodId], references: [id], onDelete: Restrict)
   items               InvoiceItem[]
+  penalties           InvoicePenalty[]
   allocations         PaymentAllocation[]
   gatewayTransactions PaymentGatewayTransaction[]
 
   @@unique([rentalId, billingPeriodId])
   @@index([status, dueDate])
   @@map("invoices")
+}
+
+model InvoicePenalty {
+  id                       String    @id @default(uuid()) @db.Uuid
+  invoiceId                String    @unique @db.Uuid
+  idempotencyKey           String    @unique @db.VarChar(160)
+  amount                   Decimal   @db.Decimal(15, 2)
+  principalOutstanding     Decimal   @db.Decimal(15, 2)
+  feeType                  String    @db.VarChar(20)
+  feeValue                 Decimal   @db.Decimal(15, 2)
+  gracePeriodDays          Int
+  dueDate                  DateTime  @db.Date
+  assessedAt               DateTime  @db.Timestamptz(6)
+  status                   String    @default("assessed") @db.VarChar(20)
+  reversedAt               DateTime? @db.Timestamptz(6)
+  reversedBy               String?   @db.Uuid
+  reversalReason           String?
+  createdAt                DateTime  @default(now()) @db.Timestamptz(6)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([status, assessedAt])
+  @@index([invoiceId, assessedAt])
+  @@map("invoice_penalties")
 }
 
 model InvoiceItem {
