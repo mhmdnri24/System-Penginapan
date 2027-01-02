@@ -11,7 +11,6 @@ function cents(value: { toString(): string } | string | number): number {
 const money = (value: number) => (value / 100).toFixed(2);
 
 function dateOnly(value: Date) { return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate())); }
-function addDays(value: Date, days: number) { const d = dateOnly(value); d.setUTCDate(d.getUTCDate() + days); return d; }
 
 export async function assessLateFees(asOf = new Date()) {
   const assessmentDate = dateOnly(asOf);
@@ -37,11 +36,28 @@ export async function assessLateFees(asOf = new Date()) {
         if (principal <= 0) return false;
 
         // Overdue is a payment state, independent of whether the property charges a late fee.
-        // Do not leave an unpaid invoice marked as merely unpaid when its grace period has elapsed.
-        await tx.invoice.update({ where: { id: invoice.id }, data: { status: "overdue" } });
+        // Record the transition once; subsequent runs remain idempotent.
+        const statusChanged = invoice.status !== "overdue";
+        if (statusChanged) {
+          await tx.invoice.update({ where: { id: invoice.id }, data: { status: "overdue" } });
+          await tx.activityLog.create({
+            data: {
+              organizationId: invoice.rental.organizationId,
+              action: "billing.invoice.overdue",
+              entityType: "Invoice",
+              entityId: invoice.id,
+              description: "Invoice ditandai terlambat setelah masa tenggang berakhir.",
+              metadata: {
+                dueDate: invoice.dueDate.toISOString().slice(0, 10),
+                gracePeriodDays: grace,
+                assessedAt: assessmentDate.toISOString().slice(0, 10),
+              },
+            },
+          });
+        }
 
         const amountCents = calculateLateFee({ principalOutstanding: principal / 100, feeType, feeValue });
-        if (amountCents <= 0) return true;
+        if (amountCents <= 0) return statusChanged;
         const amount = money(amountCents);
         await tx.invoicePenalty.create({ data: { invoiceId: invoice.id, idempotencyKey: "late-fee:" + invoice.id, amount, principalOutstanding: money(principal), feeType, feeValue: money(Math.round(feeValue * 100)), gracePeriodDays: grace, dueDate: invoice.dueDate, assessedAt: asOf } });
         await tx.invoice.update({ where: { id: invoice.id }, data: { penaltyAmount: { increment: amount }, totalAmount: { increment: amount }, status: "overdue" } });
