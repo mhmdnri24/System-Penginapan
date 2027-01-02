@@ -1,5 +1,6 @@
 import { Form, Link, redirect } from "react-router";
 import type { Route } from "./+types/invoices";
+import type { Prisma } from "../generated/prisma/client.js";
 import { PageHeader } from "../components/page-header";
 import { Badge, Button, Card, EmptyState, Input } from "../components/ui";
 import { ServerPagination } from "../components/ui/server-pagination";
@@ -15,12 +16,12 @@ const STATUS_LABEL: Record<string, string> = {
   overdue: "Terlambat",
   cancelled: "Dibatalkan",
 };
-const STATUS_TONE: Record<string, "neutral" | "mint" | "warning" | "danger"> = {
+const STATUS_TONE: Record<string, "neutral" | "mint" | "cream" | "blush"> = {
   draft: "neutral",
-  unpaid: "warning",
-  partial: "warning",
+  unpaid: "cream",
+  partial: "cream",
   paid: "mint",
-  overdue: "danger",
+  overdue: "blush",
   cancelled: "neutral",
 };
 
@@ -56,7 +57,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const pageSize = PAGE_SIZES.find((size) => size === Number(params.get("pageSize"))) ?? 10;
 
   const baseWhere = { rental: { organizationId: auth.organization.id } };
-  const and: object[] = [baseWhere];
+  const and: Prisma.InvoiceWhereInput[] = [baseWhere];
   if (status !== "all" && Object.hasOwn(STATUS_LABEL, status)) and.push({ status });
   if (propertyId !== "all") and.push({ rental: { propertyId, organizationId: auth.organization.id } });
   const from = validDate(dateFrom);
