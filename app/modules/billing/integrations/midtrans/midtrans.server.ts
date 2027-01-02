@@ -414,9 +414,9 @@ export async function processMidtransNotification(payload: MidtransNotification)
         if (!invoice) throw new Error("Invoice transaksi tidak ditemukan.");
         const allocationAggregate = await tx.paymentAllocation.aggregate({
           where: { invoiceId: invoice.id },
-          _sum: { amount: true },
+          _sum: { amount: true, refundedAmount: true },
         });
-        const alreadyAllocated = Number(allocationAggregate._sum.amount?.toString() ?? "0");
+        const alreadyAllocated = Number(allocationAggregate._sum.amount?.toString() ?? "0") - Number(allocationAggregate._sum.refundedAmount?.toString() ?? "0");
         const outstanding = Math.max(0, Number(invoice.totalAmount.toString()) - alreadyAllocated);
         const paymentAmount = Number(gateway.payment.amount.toString());
         const allocateAmount = Math.min(outstanding, paymentAmount);
@@ -434,7 +434,7 @@ export async function processMidtransNotification(payload: MidtransNotification)
           where: { invoiceId: invoice.id },
           _sum: { amount: true },
         });
-        const paidAmount = Number(updatedAggregate._sum.amount?.toString() ?? "0");
+        const paidAmount = Number(updatedAggregate._sum.amount?.toString() ?? "0") - Number(updatedAggregate._sum.refundedAmount?.toString() ?? "0");
         await tx.invoice.update({
           where: { id: invoice.id },
           data: {
