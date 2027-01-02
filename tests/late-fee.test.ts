@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateLateFee } from "../app/modules/billing/services/late-fee.server";
+import { calculateLateFee } from "../app/modules/billing/services/late-fee-calculation";
 
 test("fixed late fee is expressed in rupiah and rounded to cents", () => {
   assert.equal(calculateLateFee({ principalOutstanding: 1_000_000, feeType: "fixed", feeValue: 25_000 }), 2_500_000);
