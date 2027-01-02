@@ -16,7 +16,7 @@
   --dashboard-ink: #172554;
   --dashboard-muted: #64748b;
   --dashboard-line: #e7edf5;
-  --dashboard-green: #10b981;
+  --dashboard-green: #4a8216;
   --dashboard-blue: #3b82f6;
   --dashboard-orange: #f59e0b;
   --dashboard-purple: #8b5cf6;
@@ -69,10 +69,10 @@
   &:hover { background: #f1f5f9; color: #0f172a; }
 }
 @utility nav-link-active {
-  background: linear-gradient(135deg, #10b981, #059669);
+  background: linear-gradient(135deg, #4a8216, #3e6e12);
   color: white;
-  box-shadow: 0 5px 14px rgb(16 185 129 / .22);
-  &:hover { background: linear-gradient(135deg, #10b981, #059669); color: white; }
+  box-shadow: 0 5px 14px rgb(74 130 22 / .24);
+  &:hover { background: linear-gradient(135deg, #4a8216, #3e6e12); color: white; }
 }
 @utility hatch { background: repeating-linear-gradient(45deg, transparent 0 7px, #dbe4ed 7px 9px); }
 @utility hide-scroll {
@@ -103,7 +103,7 @@
   filter: blur(1px);
 }
 .kpi-icon { width: 4.25rem; height: 4.25rem; display: grid; place-items: center; border-radius: 1.25rem; color: white; background: var(--kpi-color); box-shadow: 0 9px 20px color-mix(in srgb, var(--kpi-color) 27%, transparent); }
-.kpi-green { --kpi-color: #10b981; --kpi-tint: #d9fbe8; }
+.kpi-green { --kpi-color: #4a8216; --kpi-tint: #e8f2dc; }
 .kpi-blue { --kpi-color: #3b82f6; --kpi-tint: #dbeafe; }
 .kpi-orange { --kpi-color: #f97316; --kpi-tint: #ffeadb; }
 .kpi-purple { --kpi-color: #8b5cf6; --kpi-tint: #eee4ff; }
