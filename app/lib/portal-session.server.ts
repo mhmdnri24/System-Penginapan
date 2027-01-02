@@ -38,6 +38,7 @@ export async function requireResidentPortalSession(request: Request) {
       organizationId,
       status: "active",
       user: { isActive: true },
+      organization: { status: "active" },
     },
     select: { id: true, organizationId: true, fullName: true, residentCode: true },
   });
