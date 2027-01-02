@@ -61,7 +61,7 @@ export default function ResidentPortalLogin({ loaderData }: Route.ComponentProps
     <main className="min-h-screen bg-slate-50 px-4 py-8">
       <div className="mx-auto flex min-h-[85vh] max-w-md flex-col justify-center">
         <div className="mb-7 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-700 text-2xl font-bold text-white">P</div>
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#4a8216] text-2xl font-bold text-white">P</div>
           <h1 className="mt-4 text-2xl font-bold text-slate-900">Portal Penghuni</h1>
           <p className="mt-1 text-sm text-slate-500">Masuk untuk melihat tagihan dan melakukan pembayaran.</p>
         </div>
@@ -70,12 +70,12 @@ export default function ResidentPortalLogin({ loaderData }: Route.ComponentProps
           <Form method="post" reloadDocument className="space-y-4">
             <input type="hidden" name="returnTo" value={returnTo}/>
             <label className="block text-sm font-medium text-slate-700">Email
-              <input name="email" type="email" autoComplete="username" required className="mt-1 h-12 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-emerald-600" placeholder="nama@email.com"/>
+              <input name="email" type="email" autoComplete="username" required className="mt-1 h-12 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-[#4a8216]" placeholder="nama@email.com"/>
             </label>
             <label className="block text-sm font-medium text-slate-700">Password
-              <input name="password" type="password" autoComplete="current-password" required className="mt-1 h-12 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-emerald-600" placeholder="Password portal"/>
+              <input name="password" type="password" autoComplete="current-password" required className="mt-1 h-12 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-[#4a8216]" placeholder="Password portal"/>
             </label>
-            <button disabled={busy} className="h-12 w-full rounded-xl bg-emerald-700 font-semibold text-white disabled:opacity-60">{busy ? "Memeriksa..." : "Masuk ke Portal"}</button>
+            <button disabled={busy} className="h-12 w-full rounded-xl bg-[#4a8216] font-semibold text-white disabled:opacity-60">{busy ? "Memeriksa..." : "Masuk ke Portal"}</button>
           </Form>
         </div>
         <p className="mt-5 text-center text-xs leading-5 text-slate-500">Belum memiliki akses portal? Hubungi admin penginapan untuk mengaktifkan akun penghuni.</p>
