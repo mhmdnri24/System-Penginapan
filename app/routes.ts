@@ -49,6 +49,7 @@ export default [
 
     route("tagihan", "routes/invoices.tsx", { id: "tagihan" }),
     route("tagihan/:invoiceId", "routes/invoices.$invoiceId.tsx", { id: "invoice-detail" }),
+    route("tagihan/:invoiceId/pembayaran-cash", "routes/cash-payment.tsx", { id: "cash-payment" }),
     route("utilitas", "routes/utilities/utilities._index.tsx", { id: "utilitas" }),
     route("smart-lock", "routes/smart-lock/smart-lock._index.tsx", { id: "smart-lock" }),
     route("pengaturan/billing", "routes/billing-settings.tsx", {
@@ -68,14 +69,21 @@ export default [
     route("tamu", "routes/residents/residents._index.tsx", { id: "penghuni-index" }),
     route("penghuni/baru", "routes/residents/residents.new.tsx", { id: "penghuni-new" }),
     route("penghuni/:residentId", "routes/residents/$resident-id.tsx", { id: "penghuni-detail" }),
+    route("penghuni/:residentId/portal-access", "routes/resident-portal-access.tsx", { id: "resident-portal-access" }),
     route("penghuni/:residentId/edit", "routes/residents/$resident-id.edit.tsx", { id: "penghuni-edit" }),
 
   ]),
 
+  route("portal/login", "routes/portal-login.tsx"),
+  route("portal/logout", "routes/portal-logout.ts"),
+  route("portal/akun", "routes/portal-account.tsx"),
+  route("portal/tagihan/:invoiceId", "routes/portal-invoice.tsx"),
+  route("portal/pembayaran/:paymentId/qr", "routes/portal-qr.ts"),
+  route("portal/pembayaran/:paymentId", "routes/portal-payment.tsx"),
+  route("portal", "routes/portal-dashboard.tsx"),
   route("login", "routes/auth/login.tsx"),
   route("register", "routes/auth/register.tsx"),
   route("logout", "routes/auth/logout.tsx"),
   route("api/webhooks/midtrans", "routes/api.webhooks.midtrans.ts"),
   route("api/webhooks/ttlock", "routes/api.webhooks.ttlock.ts"),
-  route("api/invoices/:invoiceId/pay", "routes/api.invoices.$invoiceId.pay.ts"),
 ] satisfies RouteConfig;

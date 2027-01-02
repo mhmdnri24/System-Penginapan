@@ -25,7 +25,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     include: {
       items: { orderBy: { createdAt: "asc" } },
       penalties: { orderBy: { assessedAt: "desc" } },
-      allocations: { orderBy: { createdAt: "desc" }, include: { payment: { include: { refunds: { where: { invoiceId: params.invoiceId }, orderBy: { createdAt: "desc" } }, gatewayTransactions: { where: { provider: "midtrans" }, orderBy: { createdAt: "desc" }, take: 1 } } } } },
+      allocations: { orderBy: { createdAt: "desc" }, include: { payment: { include: { gatewayTransactions: { where: { provider: "midtrans" }, orderBy: { createdAt: "desc" }, take: 1 } } } } },
       rental: {
         include: {
           property: { select: { name: true } },
@@ -47,7 +47,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       tenant: invoice.rental.residents[0]?.resident.fullName ?? "Penghuni belum ditentukan",
       property: invoice.rental.property.name, room: invoice.rental.room.name ?? invoice.rental.room.code,
       items: invoice.items.map((item) => ({ id: item.id, description: item.description, quantity: item.quantity.toString(), total: money(item.totalPrice.toString()) })),
-      payments: invoice.allocations.map((allocation) => ({ id: allocation.id, number: allocation.payment.paymentNumber, method: allocation.payment.method, status: allocation.payment.status, paidAt: dateTime(allocation.payment.paidAt), amount: money(allocation.amount.toString()), refunded: money(allocation.refundedAmount.toString()), refunds: allocation.payment.refunds.map((refund) => ({ id: refund.id, amount: money(refund.amount.toString()), status: refund.status, reason: refund.reason, createdAt: dateTime(refund.createdAt), bankConfirmedAt: dateTime(refund.bankConfirmedAt), failureReason: refund.failureReason })), gatewayStatus: allocation.payment.gatewayTransactions[0]?.status ?? null })),
+      payments: invoice.allocations.map((allocation) => ({ id: allocation.id, number: allocation.payment.paymentNumber, method: allocation.payment.method, status: allocation.payment.status, paidAt: dateTime(allocation.payment.paidAt), amount: money(allocation.amount.toString()), gatewayStatus: allocation.payment.gatewayTransactions[0]?.status ?? null })),
       penalties: invoice.penalties.map((penalty) => ({
         id: penalty.id, amount: money(penalty.amount.toString()), principal: money(penalty.principalOutstanding.toString()),
         feeType: penalty.feeType, feeValue: money(penalty.feeValue.toString()), graceDays: penalty.gracePeriodDays,
@@ -56,6 +56,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       })),
     },
     canReverse: auth.permissions.includes("invoices.late_fee.reverse"),
+    canReceiveCash: auth.permissions.includes("payments.create"),
   };
 }
 
@@ -83,12 +84,12 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function InvoiceDetailPage({ loaderData }: Route.ComponentProps) {
-  const { invoice, canReverse } = loaderData;
+  const { invoice, canReverse, canReceiveCash } = loaderData;
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
   return (
     <div className="space-y-5">
-      <PageHeader title={invoice.number} description={`Invoice ${invoice.type} · ${invoice.tenant} · ${invoice.property} / ${invoice.room}`} actions={<Link to="/tagihan" className="soft rounded-full px-4 py-2 text-sm font-semibold">Kembali ke Tagihan</Link>} />
+      <PageHeader title={invoice.number} description={`Invoice ${invoice.type} · ${invoice.tenant} · ${invoice.property} / ${invoice.room}`} actions={<div className="flex flex-wrap gap-2">{canReceiveCash && invoice.status !== "paid" && !["draft", "cancelled"].includes(invoice.status) && <Link to={`/tagihan/${invoice.id}/pembayaran-cash`} className="btn-primary inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold">Terima Cash</Link>}<Link to="/tagihan" className="soft rounded-full px-4 py-2 text-sm font-semibold">Kembali ke Tagihan</Link></div>} />
       {result?.message && <Alert tone={result.ok ? "success" : "danger"} title={result.message} />}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card><p className="text-xs text-stone-500">Total Invoice</p><p className="mt-1 text-xl font-bold">{invoice.total}</p></Card>
@@ -102,34 +103,22 @@ export default function InvoiceDetailPage({ loaderData }: Route.ComponentProps) 
       </Card>
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="font-bold">Riwayat Pembayaran</h2><p className="mt-1 text-xs text-stone-500">Pembayaran yang dialokasikan ke invoice ini, termasuk pengembalian dana.</p></div>
+          <div><h2 className="font-bold">Riwayat Pembayaran</h2><p className="mt-1 text-xs text-stone-500">Penerimaan cash dan pembayaran online yang sudah dialokasikan ke invoice ini.</p></div>
           <Link to="/pembayaran" className="text-sm font-semibold text-emerald-700 hover:underline">Lihat semua pembayaran</Link>
         </div>
         {invoice.payments.length === 0 ? <p className="py-6 text-sm text-stone-500">Belum ada pembayaran yang dialokasikan ke invoice ini.</p> : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead className="text-xs text-stone-500"><tr><th className="py-3 text-left">Pembayaran</th><th className="py-3 text-left">Tanggal</th><th className="py-3 text-left">Metode</th><th className="py-3 text-right">Dialokasikan</th><th className="py-3 text-right">Direfund</th><th className="py-3 text-left">Status</th></tr></thead>
+            <table className="w-full min-w-[680px] text-sm">
+              <thead className="text-xs text-stone-500"><tr><th className="py-3 text-left">Pembayaran</th><th className="py-3 text-left">Tanggal</th><th className="py-3 text-left">Metode</th><th className="py-3 text-right">Dialokasikan</th><th className="py-3 text-left">Status</th></tr></thead>
               <tbody>{invoice.payments.map((payment) => (
                 <tr key={payment.id} className="border-t border-stone-100 align-top">
                   <td className="py-3 font-semibold">{payment.number}</td><td className="py-3 whitespace-nowrap">{payment.paidAt}</td>
-                  <td className="py-3 capitalize">{payment.method.replaceAll("_", " ")}</td><td className="py-3 text-right font-medium">{payment.amount}</td><td className="py-3 text-right">{payment.refunded}</td>
+                  <td className="py-3 capitalize">{payment.method.replaceAll("_", " ")}</td><td className="py-3 text-right font-medium">{payment.amount}</td>
                   <td className="py-3"><Badge tone={payment.status === "success" ? "mint" : payment.status === "refunded" ? "blush" : "neutral"}>{payment.status}</Badge></td>
                 </tr>
               ))}</tbody>
             </table>
-            {invoice.payments.some((payment) => payment.refunds.length > 0) && (
-              <div className="mt-4 space-y-3 border-t border-stone-100 pt-4">
-                <h3 className="text-sm font-bold">Riwayat Refund</h3>
-                {invoice.payments.flatMap((payment) => payment.refunds.map((refund) => (
-                  <div key={refund.id} className="rounded-2xl border border-stone-200 p-3 text-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{payment.number} · {refund.amount}</span><Badge tone={refund.status === "succeeded" ? "mint" : refund.status === "failed" || refund.status === "rejected" ? "blush" : "cream"}>{refund.status.replaceAll("_", " ")}</Badge></div>
-                    <p className="mt-1 text-xs text-stone-500">Diajukan {refund.createdAt}{refund.bankConfirmedAt !== "—" ? ` · Dikonfirmasi ${refund.bankConfirmedAt}` : ""}</p>
-                    <p className="mt-2 text-sm">{refund.reason}</p>
-                    {refund.failureReason && <p className="mt-1 text-xs text-rose-600">{refund.failureReason}</p>}
-                  </div>
-                )))}
-              </div>
-            )}
+
           </div>
         )}
       </Card>

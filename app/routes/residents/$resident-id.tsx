@@ -22,6 +22,7 @@ export async function loader({ request, params }: Args) {
     logs: await getResidentActivityLogs(actor, resident.id),
     canUpdate: auth.permissions.includes("residents.update"),
     canDelete: auth.permissions.includes("residents.delete"),
+    canManagePortal: auth.permissions.includes("users.manage"),
   };
 }
 
@@ -36,7 +37,7 @@ export async function action({ request, params }: Args) {
 }
 
 export default function ResidentDetailRoute() {
-  const { resident: r, logs, canUpdate, canDelete } = useLoaderData<typeof loader>();
+  const { resident: r, logs, canUpdate, canDelete, canManagePortal } = useLoaderData<typeof loader>();
   const actionData = useActionData<{ message?: string }>();
   const busy = useNavigation().state !== "idle";
   const submit = useSubmit();
@@ -60,7 +61,7 @@ export default function ResidentDetailRoute() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={RESIDENT_STATUS[r.status].tone} dot>{RESIDENT_STATUS[r.status].label}</Badge>
-            {canUpdate && <Link to={`/penghuni/${r.id}/edit`}><Button variant="secondary">Edit</Button></Link>}
+            {canUpdate && <Link to={`/penghuni/${r.id}/edit`}><Button variant="secondary">Edit</Button></Link>}{canManagePortal && <Link to={`/penghuni/${r.id}/portal-access`}><Button variant="secondary">Akses Portal</Button></Link>}
             {canDelete && <Button variant="danger" onClick={() => setConfirm(true)}>Hapus</Button>}
           </div>
         }

@@ -43,6 +43,7 @@ export default function LoginRoute() {
           <Button type="submit" className="w-full" size="lg" loading={isSubmitting}>Masuk ke Dashboard <Icon d="M5 12h14M13 6l6 6-6 6"/></Button>
         </Form>
         <p className="mt-7 text-center text-sm text-stone-500">Belum memiliki akun? <Link to="/register" className="font-bold text-brand hover:underline">Daftar organisasi</Link></p>
+        <p className="mt-3 text-center text-sm text-stone-500">Penghuni? <Link to="/portal/login" className="font-bold text-emerald-700 hover:underline">Masuk ke Portal Penghuni</Link></p>
       </section>
     </div>
   </main>;
