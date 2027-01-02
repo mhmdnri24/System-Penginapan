@@ -238,6 +238,12 @@ export async function createMidtransSnapPayment(input: {
         where: { id: gatewayTransaction.id },
         data: { status: "unknown", rawResponse: { uncertainty: message.slice(0, 500) } },
       });
+      return {
+        paymentId: payment.id, orderId, method: input.method === "qris" ? "qris" : "bank_transfer",
+        bank: input.method === "qris" ? null : input.method,
+        vaNumber: null, qrCodeUrl: null, expiresAt: null, status: "unknown",
+        reused: false, message: "Status transaksi sedang diverifikasi. Jangan membuat pembayaran baru untuk tagihan ini.",
+      };
     }
     throw error;
   }
@@ -493,6 +499,29 @@ export async function createMidtransCorePayment(input: {
     }
     throw error;
   }
+}
+
+
+export async function getMidtransCoreQrImage(qrCodeUrl: string) {
+  const config = getConfig();
+  let url: URL;
+  try {
+    url = new URL(qrCodeUrl);
+  } catch {
+    throw new Error("URL QRIS dari penyedia tidak valid.");
+  }
+  const expectedHost = config.environment === "production" ? "api.midtrans.com" : "api.sandbox.midtrans.com";
+  if (url.protocol !== "https:" || url.hostname !== expectedHost ||
+      !/^\/v[24]\/qris\/[A-Za-z0-9_-]+\/qr-code$/.test(url.pathname)) {
+    throw new Error("URL QRIS tidak termasuk endpoint Midtrans yang diizinkan.");
+  }
+  const response = await fetch(url, {
+    headers: { Authorization: authorization(config.serverKey), Accept: "image/png" },
+  });
+  if (!response.ok) throw new Error(`Gagal mengambil gambar QRIS dari Midtrans (${response.status}).`);
+  const contentType = response.headers.get("content-type")?.split(";")[0] ?? "image/png";
+  if (contentType !== "image/png") throw new Error("Format gambar QRIS tidak dikenali.");
+  return { bytes: Buffer.from(await response.arrayBuffer()), contentType };
 }
 
 export type MidtransNotification = {
