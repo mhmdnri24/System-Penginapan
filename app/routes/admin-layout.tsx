@@ -35,7 +35,7 @@ export default function AdminLayout() {
         <footer className="mt-auto border-t border-slate-200/70 bg-white/60 px-5 py-4 sm:px-8">
           <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
             <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#f3f8ed] text-[#4a8216]">
                 <Building />
               </span>
               <span>
@@ -50,7 +50,7 @@ export default function AdminLayout() {
             </div>
 
             {/* <div className="flex items-center gap-2 text-[11px] font-semibold tracking-wide text-slate-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#75a94a]" />
               <span>UI DESIGN SYSTEM</span>
               <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-500">
                 v2.2
