@@ -58,6 +58,7 @@ async function logRental(
   action: string,
   rentalId: string,
   description: string,
+  metadata?: Prisma.InputJsonValue,
 ) {
   await tx.activityLog.create({
     data: {
@@ -66,6 +67,7 @@ async function logRental(
       entityType: "Rental",
       entityId: rentalId,
       description,
+      ...(metadata ? { metadata } : {}),
     },
   });
 }
@@ -481,12 +483,9 @@ export async function terminateRental(actor: RentalActor, rentalId: string, rawI
       actor,
       "rental.terminated",
       rentalId,
-      `Mengakhiri sewa ${rental.rentalCode} efektif ${input.effectiveDate}. Alasan: ${input.reason}`,
+`Mengakhiri sewa ${rental.rentalCode} efektif ${input.effectiveDate}. Alasan: ${input.reason}`,
+      { effectiveDate: input.effectiveDate, reason: input.reason, finalInvoiceNumber },
     );
-    await tx.activityLog.updateMany({
-      where: { organizationId: actor.organizationId, entityType: "Rental", entityId: rentalId, action: "rental.terminated" },
-      data: { metadata: { effectiveDate: input.effectiveDate, reason: input.reason, finalInvoiceNumber } },
-    });
 
     return { effectiveDate: input.effectiveDate, finalInvoiceNumber };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
