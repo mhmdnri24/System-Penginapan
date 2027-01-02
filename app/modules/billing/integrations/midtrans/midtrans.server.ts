@@ -295,11 +295,23 @@ export async function createMidtransCorePayment(input: {
       throw new Error("Idempotency-Key sudah digunakan untuk permintaan lain.");
     }
     const details = corePaymentDetails(attempt.rawResponse);
+    const sameMethod = input.method === "qris"
+      ? existing.method === "qris"
+      : existing.method === "virtual_account" && details.bank === input.method;
+    if (!sameMethod) throw new Error("Idempotency-Key sudah digunakan untuk metode pembayaran lain.");
     if (attempt.status === "pending" && (details.vaNumber || details.qrCodeUrl)) {
       return {
         paymentId: existing.id, orderId: attempt.externalReference,
         method: details.paymentType, bank: details.bank, vaNumber: details.vaNumber,
         qrCodeUrl: details.qrCodeUrl, expiresAt: details.expiryTime, reused: true,
+      };
+    }
+    if (attempt.status === "unknown") {
+      return {
+        paymentId: existing.id, orderId: attempt.externalReference,
+        method: details.paymentType, bank: details.bank, vaNumber: details.vaNumber,
+        qrCodeUrl: details.qrCodeUrl, expiresAt: details.expiryTime, status: "unknown",
+        reused: true, message: "Status transaksi sedang diverifikasi. Jangan membayar ulang.",
       };
     }
     throw new Error("Transaksi dengan kunci ini sedang diproses atau tidak dapat digunakan kembali.");
