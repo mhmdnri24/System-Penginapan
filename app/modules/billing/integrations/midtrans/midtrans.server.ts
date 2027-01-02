@@ -1,7 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { prisma } from "../../../../lib/db.server";
-import { applyMidtransRefundNotification } from "../../services/payment-refund.server";
+import { applyMidtransRefundNotification } from "../../services/payment-refund-webhook.server";
 
 const PROVIDER = "midtrans";
 
