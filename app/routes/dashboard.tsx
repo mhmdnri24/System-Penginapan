@@ -51,7 +51,7 @@ export default function Dashboard() {
                 <p className="mt-1 text-sm font-semibold text-slate-600">{item.label}</p>
               </div>
             </div>
-            <span className="absolute bottom-4 right-5 z-10 rounded-full bg-white/75 px-3 py-1 text-xs font-bold text-emerald-700">
+            <span className="absolute bottom-4 right-5 z-10 rounded-full bg-white/75 px-3 py-1 text-xs font-bold text-[#4a8216]">
               <span className="mr-1">↑</span>{item.trend}
             </span>
           </article>
@@ -62,7 +62,7 @@ export default function Dashboard() {
         <section className="dashboard-card flex min-h-[430px] flex-col p-5 sm:p-6" aria-labelledby="weekly-title">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-500 text-white shadow-lg shadow-emerald-500/20">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#4a8216] text-white shadow-lg shadow-[#4a8216]/20">
                 <Icon className="h-5 w-5" d="M4 19V9M10 19V5M16 19v-7M22 19H2" />
               </span>
               <div>
@@ -74,8 +74,8 @@ export default function Dashboard() {
           </div>
 
           <div className="mt-5 flex gap-5 text-sm font-medium text-slate-600">
-            <span className="flex items-center gap-2"><i className="h-3 w-3 rounded-full bg-emerald-500" />Check-in</span>
-            <span className="flex items-center gap-2"><i className="h-3 w-3 rounded-full bg-teal-100" />Check-out</span>
+            <span className="flex items-center gap-2"><i className="h-3 w-3 rounded-full bg-[#4a8216]" />Check-in</span>
+            <span className="flex items-center gap-2"><i className="h-3 w-3 rounded-full bg-[#e8f2dc]" />Check-out</span>
           </div>
 
           <div className="mt-auto pt-8">
@@ -88,8 +88,8 @@ export default function Dashboard() {
                   <div className="mb-2 text-[11px] font-bold text-slate-500">{(masuk * 20).toLocaleString("id-ID")}</div>
                   <div className="flex h-[205px] w-full flex-col justify-end gap-1">
                     <div className="hatch min-h-5 flex-1 rounded-t-xl opacity-70" />
-                    <div className="w-full shrink-0 rounded-xl bg-teal-100" style={{ height: `${keluar}%` }} />
-                    <div className="w-full shrink-0 rounded-xl bg-gradient-to-t from-emerald-500 to-emerald-400" style={{ height: `${masuk}%` }} />
+                    <div className="w-full shrink-0 rounded-xl bg-[#e8f2dc]" style={{ height: `${keluar}%` }} />
+                    <div className="w-full shrink-0 rounded-xl bg-gradient-to-t from-[#4a8216] to-[#75a94a]" style={{ height: `${masuk}%` }} />
                   </div>
                   <span className="mt-3 text-xs font-semibold text-slate-500">{day}</span>
                 </div>
@@ -109,7 +109,7 @@ export default function Dashboard() {
                 <p className="mt-1 text-sm text-slate-500">Statistik pengelolaan penginapan Anda.</p>
               </div>
             </div>
-            <Link to="/laporan" aria-label="Buka laporan" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-emerald-950 text-white transition hover:bg-emerald-700">
+            <Link to="/laporan" aria-label="Buka laporan" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#29490c] text-white transition hover:bg-[#4a8216]">
               <Icon className="h-5 w-5" d="M7 17L17 7M8 7h9v9" />
             </Link>
           </div>
