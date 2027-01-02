@@ -243,6 +243,258 @@ export async function createMidtransSnapPayment(input: {
   }
 }
 
+
+export type MidtransCorePaymentMethod = "bca" | "bni" | "bri" | "qris";
+
+type MidtransCoreChargeResponse = {
+  status_code?: string;
+  status_message?: string;
+  transaction_id?: string;
+  order_id?: string;
+  transaction_status?: string;
+  gross_amount?: string;
+  expiry_time?: string;
+  va_numbers?: Array<{ bank?: string; va_number?: string }>;
+  actions?: Array<{ name?: string; url?: string; method?: string }>;
+};
+
+function corePaymentDetails(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const data = value as Record<string, unknown>;
+  return {
+    paymentType: typeof data.paymentType === "string" ? data.paymentType : null,
+    bank: typeof data.bank === "string" ? data.bank : null,
+    vaNumber: typeof data.vaNumber === "string" ? data.vaNumber : null,
+    qrCodeUrl: typeof data.qrCodeUrl === "string" ? data.qrCodeUrl : null,
+    expiryTime: typeof data.expiryTime === "string" ? data.expiryTime : null,
+  };
+}
+
+/** Create a resident-facing payment using Midtrans Core API (not Snap). */
+export async function createMidtransCorePayment(input: {
+  invoiceId: string;
+  organizationId: string;
+  residentId: string;
+  idempotencyKey: string;
+  method: MidtransCorePaymentMethod;
+  requestedAmount?: number;
+}) {
+  const config = getConfig();
+  if (!input.idempotencyKey || input.idempotencyKey.length > 120) {
+    throw new Error("Idempotency-Key wajib diisi dan maksimal 120 karakter.");
+  }
+
+  const existing = await prisma.payment.findUnique({
+    where: { idempotencyKey: input.idempotencyKey },
+    include: { gatewayTransactions: { where: { provider: PROVIDER }, take: 1 } },
+  });
+  if (existing) {
+    const attempt = existing.gatewayTransactions[0];
+    if (!attempt || attempt.invoiceId !== input.invoiceId || existing.residentId !== input.residentId ||
+        (existing.method !== "qris" && existing.method !== "virtual_account")) {
+      throw new Error("Idempotency-Key sudah digunakan untuk permintaan lain.");
+    }
+    const details = corePaymentDetails(attempt.rawResponse);
+    if (attempt.status === "pending" && (details.vaNumber || details.qrCodeUrl)) {
+      return {
+        paymentId: existing.id, orderId: attempt.externalReference,
+        method: details.paymentType, bank: details.bank, vaNumber: details.vaNumber,
+        qrCodeUrl: details.qrCodeUrl, expiresAt: details.expiryTime, reused: true,
+      };
+    }
+    throw new Error("Transaksi dengan kunci ini sedang diproses atau tidak dapat digunakan kembali.");
+  }
+
+  const orderId = paymentOrderId();
+  let payment: { id: string; amount: unknown };
+  let gatewayTransaction: { id: string };
+  let resident: { fullName: string; email: string | null; phone: string | null };
+  let invoiceNumber = "";
+
+  try {
+    const created = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${input.invoiceId}::uuid FOR UPDATE`;
+      const invoice = await tx.invoice.findFirst({
+        where: {
+          id: input.invoiceId,
+          rental: {
+            organizationId: input.organizationId,
+            residents: { some: { residentId: input.residentId, status: "active" } },
+          },
+        },
+        include: {
+          rental: {
+            include: {
+              residents: {
+                where: { residentId: input.residentId, status: "active" },
+                include: { resident: { select: { id: true, fullName: true, email: true, phone: true, status: true } } },
+                take: 1,
+              },
+            },
+          },
+        },
+      });
+      if (!invoice) throw new Error("Tagihan tidak ditemukan pada akun penghuni ini.");
+      if (["draft", "cancelled", "paid"].includes(invoice.status)) throw new Error("Tagihan ini tidak dapat dibayar.");
+
+      const activeAttempt = await tx.paymentGatewayTransaction.findFirst({
+        where: { invoiceId: invoice.id, provider: PROVIDER, status: { in: ["creating", "pending", "unknown"] } },
+        select: { id: true },
+      });
+      if (activeAttempt) {
+        throw new Error("Masih ada transaksi pembayaran aktif untuk tagihan ini. Selesaikan atau tunggu kedaluwarsa sebelum membuat transaksi baru.");
+      }
+
+      const residentRecord = invoice.rental.residents[0]?.resident;
+      if (!residentRecord || residentRecord.status !== "active") throw new Error("Akun penghuni tidak aktif.");
+      const aggregate = await tx.paymentAllocation.aggregate({
+        where: { invoiceId: invoice.id }, _sum: { amount: true, refundedAmount: true },
+      });
+      const allocated = Number(aggregate._sum.amount?.toString() ?? "0") -
+        Number(aggregate._sum.refundedAmount?.toString() ?? "0");
+      const outstanding = Math.max(0, Number(invoice.totalAmount.toString()) - allocated);
+      const amount = input.requestedAmount ?? outstanding;
+      if (!Number.isSafeInteger(amount) || amount <= 0 || amount > outstanding) {
+        throw new Error("Nominal pembayaran harus berupa rupiah bulat dan tidak melebihi sisa tagihan.");
+      }
+
+      const createdPayment = await tx.payment.create({
+        data: {
+          organizationId: input.organizationId, residentId: input.residentId,
+          paymentNumber: orderId, idempotencyKey: input.idempotencyKey, amount,
+          method: input.method === "qris" ? "qris" : "virtual_account",
+          status: "pending", notes: `Pembayaran online ${input.method.toUpperCase()} untuk ${invoice.invoiceNumber}`,
+        },
+      });
+      const createdGateway = await tx.paymentGatewayTransaction.create({
+        data: {
+          paymentId: createdPayment.id, invoiceId: invoice.id, provider: PROVIDER,
+          externalReference: orderId, grossAmount: amount, status: "creating",
+        },
+      });
+      return {
+        payment: createdPayment, gateway: createdGateway,
+        resident: { fullName: residentRecord.fullName, email: residentRecord.email, phone: residentRecord.phone },
+        invoiceNumber: invoice.invoiceNumber,
+      };
+    });
+    payment = created.payment;
+    gatewayTransaction = created.gateway;
+    resident = created.resident;
+    invoiceNumber = created.invoiceNumber;
+  } catch (error) {
+    if ((error as { code?: string })?.code === "P2002") {
+      const raced = await prisma.payment.findUnique({
+        where: { idempotencyKey: input.idempotencyKey },
+        include: { gatewayTransactions: { where: { provider: PROVIDER }, take: 1 } },
+      });
+      const attempt = raced?.gatewayTransactions[0];
+      if (raced && attempt?.invoiceId === input.invoiceId && raced.residentId === input.residentId) {
+        const details = corePaymentDetails(attempt.rawResponse);
+        return {
+          paymentId: raced.id, orderId: attempt.externalReference,
+          method: details.paymentType, bank: details.bank, vaNumber: details.vaNumber,
+          qrCodeUrl: details.qrCodeUrl, expiresAt: details.expiryTime, reused: true,
+        };
+      }
+    }
+    throw error;
+  }
+
+  const amount = Number((payment.amount as { toString(): string }).toString());
+  const customerDetails = {
+    first_name: resident.fullName,
+    email: resident.email ?? undefined,
+    phone: resident.phone ?? undefined,
+  };
+  const itemDetails = [{
+    id: invoiceNumber.slice(0, 50), price: amount, quantity: 1,
+    name: `Pembayaran ${invoiceNumber}`.slice(0, 50),
+  }];
+  const payload = input.method === "qris"
+    ? {
+        payment_type: "qris",
+        transaction_details: { order_id: orderId, gross_amount: amount },
+        customer_details: customerDetails, item_details: itemDetails,
+        qris: { acquirer: "gopay" },
+        custom_expiry: { expiry_duration: 24, unit: "hour" },
+        metadata: { invoice_id: input.invoiceId, resident_id: input.residentId },
+      }
+    : {
+        payment_type: "bank_transfer",
+        transaction_details: { order_id: orderId, gross_amount: amount },
+        customer_details: customerDetails, item_details: itemDetails,
+        bank_transfer: { bank: input.method },
+        custom_expiry: { expiry_duration: 24, unit: "hour" },
+        metadata: { invoice_id: input.invoiceId, resident_id: input.residentId },
+      };
+
+  let definiteProviderRejection = false;
+  try {
+    const response = await fetch(`${statusApiBase(config.environment)}/v2/charge`, {
+      method: "POST",
+      headers: {
+        Authorization: authorization(config.serverKey),
+        "Content-Type": "application/json", Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok && response.status >= 400 && response.status < 500 && response.status !== 429) {
+      definiteProviderRejection = true;
+    }
+    const result = await response.json() as MidtransCoreChargeResponse;
+    if (!response.ok || !result.transaction_id || result.transaction_status !== "pending") {
+      throw new Error(result.status_message || `Midtrans Core API gagal (${response.status}).`);
+    }
+
+    const va = result.va_numbers?.find((entry) => entry.bank === input.method) ?? result.va_numbers?.[0];
+    const qrAction = result.actions?.find((entry) => entry.name === "generate-qr-code-v2") ??
+      result.actions?.find((entry) => entry.name === "generate-qr-code");
+    const details = {
+      paymentType: input.method === "qris" ? "qris" : "bank_transfer",
+      bank: va?.bank ?? (input.method === "qris" ? null : input.method),
+      vaNumber: va?.va_number ?? null,
+      qrCodeUrl: input.method === "qris" ? qrAction?.url ?? null : null,
+      expiryTime: result.expiry_time ?? null,
+    };
+    if (input.method === "qris" && !details.qrCodeUrl) {
+      throw new Error("Transaksi QRIS dibuat tetapi URL QR tidak tersedia. Hubungi admin sebelum mencoba kembali.");
+    }
+    if (input.method !== "qris" && !details.vaNumber) {
+      throw new Error("Transaksi VA dibuat tetapi nomor Virtual Account tidak tersedia. Hubungi admin sebelum mencoba kembali.");
+    }
+
+    await prisma.paymentGatewayTransaction.update({
+      where: { id: gatewayTransaction.id },
+      data: {
+        externalTransactionId: result.transaction_id,
+        status: result.transaction_status,
+        expiresAt: result.expiry_time ? new Date(result.expiry_time) : undefined,
+        rawResponse: details,
+      },
+    });
+    return {
+      paymentId: payment.id, orderId, method: details.paymentType,
+      bank: details.bank, vaNumber: details.vaNumber,
+      qrCodeUrl: details.qrCodeUrl, expiresAt: details.expiryTime, reused: false,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Midtrans Core API request gagal.";
+    if (definiteProviderRejection) {
+      await prisma.$transaction([
+        prisma.paymentGatewayTransaction.update({ where: { id: gatewayTransaction.id }, data: { status: "failed" } }),
+        prisma.payment.update({ where: { id: payment.id }, data: { status: "failed", notes: message.slice(0, 500) } }),
+      ]);
+    } else {
+      await prisma.paymentGatewayTransaction.update({
+        where: { id: gatewayTransaction.id },
+        data: { status: "unknown", rawResponse: { uncertainty: message.slice(0, 500) } },
+      });
+    }
+    throw error;
+  }
+}
+
 export type MidtransNotification = {
   order_id: string;
   status_code: string;
