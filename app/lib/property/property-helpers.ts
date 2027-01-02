@@ -38,8 +38,6 @@ export function extractPropertySettingsFormData(formData: FormData): PropertySet
     timezone: getStringOrDefault(formData, "timezone", "Asia/Jakarta"),
     gracePeriodDays: Number(getStringOrDefault(formData, "gracePeriodDays", "3")),
     autoSuspendAccess: parseBooleanFormValue(formData.get("autoSuspendAccess"), false),
-    invoiceGenerationDay: Number(getStringOrDefault(formData, "invoiceGenerationDay", "1")),
-    defaultDueDay: Number(getStringOrDefault(formData, "defaultDueDay", "5")),
     billingAnchorDay: Number(getStringOrDefault(formData, "billingAnchorDay", "28")),
     invoiceGenerationOffsetDays: Number(
       getStringOrDefault(formData, "invoiceGenerationOffsetDays", "3"),

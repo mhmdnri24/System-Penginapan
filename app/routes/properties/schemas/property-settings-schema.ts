@@ -16,6 +16,12 @@ const nonNegativeDecimalString = z
   .refine((value) => /^\d+(\.\d{1,3})?$/.test(value), "Format angka desimal tidak valid")
   .refine((value) => Number(value) >= 0, "Nilai tidak boleh negatif");
 
+const nonNegativeMoneyDecimalString = z
+  .union([z.string(), z.number()])
+  .transform((value) => String(value).trim())
+  .refine((value) => /^\d+(\.\d{1,2})?$/.test(value), "Nilai denda maksimal 2 angka desimal.")
+  .refine((value) => Number(value) >= 0, "Nilai tidak boleh negatif.");
+
 const validTimezone = z.string().trim().min(1).max(64).refine((value) => {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: value });
@@ -29,9 +35,7 @@ export const propertySettingsSchema = z.object({
   timezone: validTimezone.default("Asia/Jakarta"),
   gracePeriodDays: z.coerce.number().int().min(0).max(90).default(3),
   autoSuspendAccess: z.boolean().default(false),
-  invoiceGenerationDay: z.coerce.number().int().min(1).max(31).default(1),
-  defaultDueDay: z.coerce.number().int().min(1).max(31).default(5),
-  billingAnchorDay: z.coerce.number().int().min(1).max(28).default(28),
+  billingAnchorDay: z.coerce.number().int().min(1).max(31).default(28),
   invoiceGenerationOffsetDays: z.coerce.number().int().min(0).max(30).default(3),
   defaultDueOffsetDays: z.coerce.number().int().min(-15).max(30).default(0),
   prorataMethod: z.enum(PRORATA_METHOD_VALUES).default("actual_calendar_days"),
@@ -43,7 +47,7 @@ export const propertySettingsSchema = z.object({
   shortStayMaxDays: z.coerce.number().int().min(1).max(60).default(7),
   roundingMode: z.enum(ROUNDING_MODE_VALUES).default("HALF_UP"),
   lateFeeType: z.enum(LATE_FEE_TYPE_VALUES).default("fixed"),
-  lateFeeValue: nonNegativeDecimalString.default("0"),
+  lateFeeValue: nonNegativeMoneyDecimalString.default("0"),
 }).superRefine((settings, context) => {
   if (settings.minimumChargeDays > settings.shortStayMaxDays) {
     context.addIssue({

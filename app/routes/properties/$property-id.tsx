@@ -108,8 +108,6 @@ export default function PropertyDetailRoute() {
     timezone: property.settings?.timezone ?? "Asia/Jakarta",
     gracePeriodDays: property.settings?.gracePeriodDays ?? 3,
     autoSuspendAccess: property.settings?.autoSuspendAccess ?? false,
-    invoiceGenerationDay: property.settings?.invoiceGenerationDay ?? 1,
-    defaultDueDay: property.settings?.defaultDueDay ?? 5,
     billingAnchorDay: property.settings?.billingAnchorDay ?? 28,
     invoiceGenerationOffsetDays: property.settings?.invoiceGenerationOffsetDays ?? 3,
     defaultDueOffsetDays: property.settings?.defaultDueOffsetDays ?? 0,
