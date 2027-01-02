@@ -33,6 +33,18 @@ npx prisma generate
 
 Migration: `20270102120000_billing_run_leases`.
 
+## Lease concurrency integration test
+
+The test suite includes `tests/billing-run-lease.integration.test.ts`. It uses two independent PostgreSQL pool connections to race for one lease, then simulates an expired lease and verifies that the former owner cannot finalize after recovery.
+
+Run it with the normal test command while `DATABASE_URL` points to a disposable/test PostgreSQL database:
+
+```bash
+npm test
+```
+
+The integration test creates and drops a uniquely named temporary-purpose table in the `public` schema. It does not modify application billing data. If `DATABASE_URL` is absent, this integration test is skipped.
+
 ## Operational notes
 
 - The runner is safe to invoke on non-generation dates; those properties are skipped.
