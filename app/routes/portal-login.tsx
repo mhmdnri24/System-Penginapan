@@ -12,7 +12,8 @@ function safeReturnTo(value: FormDataEntryValue | null) {
 export async function loader({ request }: Route.LoaderArgs) {
   const session = await getResidentPortalSession(request.headers.get("Cookie"));
   if (typeof session.get("residentId") === "string") throw redirect("/portal");
-  return {};
+  const url = new URL(request.url);
+  return { returnTo: url.searchParams.get("returnTo") ?? "/portal" };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -40,11 +41,10 @@ export async function action({ request }: Route.ActionArgs) {
   });
 }
 
-export default function ResidentPortalLogin({}: Route.ComponentProps) {
+export default function ResidentPortalLogin({ loaderData }: Route.ComponentProps) {
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
-  const url = typeof window === "undefined" ? null : new URL(window.location.href);
-  const returnTo = url?.searchParams.get("returnTo") ?? "/portal";
+  const returnTo = loaderData.returnTo;
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8">
       <div className="mx-auto flex min-h-[85vh] max-w-md flex-col justify-center">
