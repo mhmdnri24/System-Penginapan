@@ -49,6 +49,7 @@ CREATE TABLE "rental_deposit_deductions" (
   CONSTRAINT "rental_deposit_deductions_pkey" PRIMARY KEY ("id")
 );
 
+CREATE UNIQUE INDEX "rental_deposit_receipts_org_method_reference_key" ON "rental_deposit_receipts"("organizationId", "method", "referenceNumber") WHERE "referenceNumber" IS NOT NULL;
 CREATE UNIQUE INDEX "rental_deposit_receipts_receiptNumber_key" ON "rental_deposit_receipts"("receiptNumber");
 CREATE UNIQUE INDEX "rental_deposit_receipts_idempotencyKey_key" ON "rental_deposit_receipts"("idempotencyKey");
 CREATE INDEX "rental_deposit_receipts_organizationId_receivedAt_idx" ON "rental_deposit_receipts"("organizationId", "receivedAt");
@@ -72,3 +73,7 @@ ALTER TABLE "rental_deposit_settlements"
 
 ALTER TABLE "rental_deposit_deductions"
   ADD CONSTRAINT "rental_deposit_deductions_settlementId_fkey" FOREIGN KEY ("settlementId") REFERENCES "rental_deposit_settlements"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "rental_deposit_receipts" ADD CONSTRAINT "rental_deposit_receipts_amount_positive_check" CHECK ("amount" > 0);
+ALTER TABLE "rental_deposit_settlements" ADD CONSTRAINT "rental_deposit_settlements_amounts_nonnegative_check" CHECK ("receivedAmount" > 0 AND "deductionTotal" >= 0 AND "refundAmount" >= 0), ADD CONSTRAINT "rental_deposit_settlements_amounts_balance_check" CHECK ("receivedAmount" = "deductionTotal" + "refundAmount"), ADD CONSTRAINT "rental_deposit_settlements_paid_fields_check" CHECK ("status" <> 'paid' OR ("paidAt" IS NOT NULL AND "paidById" IS NOT NULL));
+ALTER TABLE "rental_deposit_deductions" ADD CONSTRAINT "rental_deposit_deductions_amount_positive_check" CHECK ("amount" > 0);
