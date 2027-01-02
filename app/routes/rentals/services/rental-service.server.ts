@@ -91,9 +91,11 @@ function toRentalRecord(r: Prisma.RentalGetPayload<{ include: typeof rentalInclu
 }
 
 export async function listRentals(actor: RentalActor, search = "", status = "all") {
+  const allowedStatuses: RentalStatus[] = ["draft", "active", "expired", "terminated", "cancelled"];
+  const safeStatus = allowedStatuses.includes(status as RentalStatus) ? status as RentalStatus : "all";
   const where: Prisma.RentalWhereInput = {
     organizationId: actor.organizationId,
-    ...(status !== "all" ? { status: status as RentalStatus } : {}),
+    ...(safeStatus !== "all" ? { status: safeStatus } : {}),
     ...(search.trim() ? {
       OR: [
         { rentalCode: { contains: search.trim(), mode: "insensitive" } },
