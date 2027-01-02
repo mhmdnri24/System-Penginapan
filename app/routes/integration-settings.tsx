@@ -61,7 +61,7 @@ export async function loader({ request }: { request: Request }) {
     },
     midtrans: {
       ...midtrans,
-      configured: midtrans.serverKey && midtrans.signatureSecret,
+      configured: midtrans.serverKey && midtrans.clientKey && midtrans.signatureSecret,
     },
     endpoints: {
       midtrans: new URL("/api/webhooks/midtrans", request.url).toString(),
@@ -130,7 +130,7 @@ export default function IntegrationSettingsRoute() {
           <div className="flex items-start justify-between border-b border-slate-100 p-5">
             <div className="flex items-center gap-3">
               <span className="rounded-xl bg-sky-50 p-3 text-sky-700"><CreditCard size={21} /></span>
-              <div><h2 className="font-bold text-slate-900">Midtrans Core API</h2><p className="mt-0.5 text-xs text-slate-500">Virtual Account dan QRIS untuk portal penghuni</p></div>
+              <div><h2 className="font-bold text-slate-900">Midtrans</h2><p className="mt-0.5 text-xs text-slate-500">Payment gateway</p></div>
             </div>
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${midtrans.configured ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{midtrans.configured ? "Konfigurasi tersedia" : "Perlu konfigurasi"}</span>
           </div>
@@ -139,8 +139,8 @@ export default function IntegrationSettingsRoute() {
               <span className="text-sm text-slate-600">Environment</span>
               <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold uppercase text-slate-700">{midtrans.environment}</span>
             </div>
-            <ConfigItem label="Server Key" ready={midtrans.serverKey} detail="Kredensial server untuk membuat transaksi Core API." />
-            <ConfigItem label="Client Key" ready={midtrans.clientKey} detail="Opsional; hanya diperlukan jika integrasi Snap lama masih digunakan." />
+            <ConfigItem label="Server Key" ready={midtrans.serverKey} detail="Kredensial server untuk API transaksi." />
+            <ConfigItem label="Client Key" ready={midtrans.clientKey} detail="Kunci publik yang digunakan pada alur pembayaran." />
             <ConfigItem label="Signature Secret" ready={midtrans.signatureSecret} detail="Digunakan untuk verifikasi notifikasi webhook." />
             <ConfigItem label="Merchant ID" ready={midtrans.merchantId} detail="Identitas merchant; opsional pada konfigurasi saat ini." />
           </div>
