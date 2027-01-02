@@ -92,10 +92,11 @@ export async function recordRentalDepositReceipt(input: {
 }) {
   const cents = toDepositCents(input.amount);
   if (cents <= 0n) throw new Error("Nominal deposit harus lebih besar dari nol.");
-  assertMethod(input.method);
+  const method = input.method;
+  assertMethod(method);
   if (!input.idempotencyKey || input.idempotencyKey.length > 120) throw new Error("Kunci idempotensi tidak valid.");
   if (input.referenceNumber && input.referenceNumber.length > 120) throw new Error("Nomor referensi maksimal 120 karakter.");
-  if (input.method !== "cash" && input.method !== "other" && !input.referenceNumber?.trim()) {
+  if (method !== "cash" && method !== "other" && !input.referenceNumber?.trim()) {
     throw new Error("Nomor referensi transaksi wajib diisi untuk metode non-tunai.");
   }
   if (input.notes && input.notes.length > 500) throw new Error("Catatan maksimal 500 karakter.");
@@ -108,7 +109,7 @@ export async function recordRentalDepositReceipt(input: {
   const existing = await prisma.rentalDepositReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
   const assertSameReceipt = (receipt: { organizationId: string; rentalId: string; amount: { toString(): string }; method: string; referenceNumber: string | null }) => {
     if (receipt.organizationId !== input.organizationId || receipt.rentalId !== input.rentalId ||
-      amountCents(receipt.amount) !== cents || receipt.method !== input.method ||
+      amountCents(receipt.amount) !== cents || receipt.method !== method ||
       receipt.referenceNumber !== (input.referenceNumber?.trim() || null)) {
       throw new Error("Kunci idempotensi sudah digunakan untuk penerimaan deposit yang berbeda.");
     }
@@ -126,7 +127,7 @@ export async function recordRentalDepositReceipt(input: {
     if (settlement && settlement.status !== "rejected") throw new Error("Penerimaan deposit dikunci setelah settlement diajukan. Tolak settlement terlebih dahulu jika perlu koreksi.");
     if (input.referenceNumber?.trim()) {
       const duplicateReference = await tx.rentalDepositReceipt.findFirst({
-        where: { organizationId: input.organizationId, method: input.method, referenceNumber: input.referenceNumber.trim() },
+        where: { organizationId: input.organizationId, method, referenceNumber: input.referenceNumber.trim() },
       });
       if (duplicateReference) throw new Error("Nomor referensi transaksi sudah pernah dicatat sebagai penerimaan deposit.");
     }
@@ -142,13 +143,13 @@ export async function recordRentalDepositReceipt(input: {
       organizationId: input.organizationId, rentalId: rental.id,
       receiptNumber: `DPR-${new Date().toISOString().slice(0,10).replaceAll("-", "")}-${randomUUID().slice(0,8).toUpperCase()}`,
       idempotencyKey: input.idempotencyKey, amount: fromDepositCents(cents),
-      method: input.method, referenceNumber: input.referenceNumber?.trim() || null,
+      method, referenceNumber: input.referenceNumber?.trim() || null,
       receivedAt, notes: input.notes?.trim() || null, recordedById: input.recordedById,
     } });
     await logDeposit(tx, { organizationId: input.organizationId, userId: input.recordedById,
       action: "rental.deposit.received", entityType: "RentalDepositReceipt", entityId: receipt.id,
       description: `Mencatat penerimaan deposit untuk kontrak ${rental.rentalCode}.`,
-      metadata: { rentalId: rental.id, receiptNumber: receipt.receiptNumber, amount: fromDepositCents(cents), method: input.method, referenceNumber: input.referenceNumber ?? null },
+      metadata: { rentalId: rental.id, receiptNumber: receipt.receiptNumber, amount: fromDepositCents(cents), method, referenceNumber: input.referenceNumber ?? null },
       ipAddress: input.ipAddress, userAgent: input.userAgent });
     return receipt;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -238,7 +239,8 @@ export async function completeRentalDepositSettlement(input: {
   organizationId: string; settlementId: string; paidById: string;
   method?: string; reference?: string; ipAddress?: string | null; userAgent?: string | null;
 }) {
-  if (input.method) assertMethod(input.method);
+  const method = input.method;
+  if (method) assertMethod(method);
   if (input.reference && input.reference.length > 120) throw new Error("Referensi pembayaran maksimal 120 karakter.");
   return prisma.$transaction(async (tx) => {
     const found = await tx.rentalDepositSettlement.findFirst({ where: { id: input.settlementId, organizationId: input.organizationId }, select: { rentalId: true } });
@@ -246,17 +248,17 @@ export async function completeRentalDepositSettlement(input: {
     await tx.$queryRaw`SELECT "id" FROM "rentals" WHERE "id" = ${found.rentalId}::uuid FOR UPDATE`;
     const current = await tx.rentalDepositSettlement.findUniqueOrThrow({ where: { id: input.settlementId } });
     if (current.status !== "approved") throw new Error("Hanya settlement yang disetujui yang dapat diselesaikan.");
-    if (amountCents(current.refundAmount) > 0n && (!input.method || !input.reference?.trim())) {
+    if (amountCents(current.refundAmount) > 0n && (!method || !input.reference?.trim())) {
       throw new Error("Metode dan nomor referensi pengembalian wajib diisi.");
     }
     const updated = await tx.rentalDepositSettlement.update({ where: { id: current.id }, data: {
       status: "paid", paidById: input.paidById, paidAt: new Date(),
-      payoutMethod: input.method ?? null, payoutReference: input.reference?.trim() || null,
+      payoutMethod: method ?? null, payoutReference: input.reference?.trim() || null,
     } });
     await logDeposit(tx, { organizationId: input.organizationId, userId: input.paidById,
       action: "rental.deposit.settlement.paid", entityType: "RentalDepositSettlement", entityId: current.id,
       description: "Settlement deposit telah diselesaikan.",
-      metadata: { settlementNumber: current.settlementNumber, refundAmount: current.refundAmount.toString(), payoutMethod: input.method ?? null, payoutReference: input.reference ?? null },
+      metadata: { settlementNumber: current.settlementNumber, refundAmount: current.refundAmount.toString(), payoutMethod: method ?? null, payoutReference: input.reference ?? null },
       ipAddress: input.ipAddress, userAgent: input.userAgent });
     return updated;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
