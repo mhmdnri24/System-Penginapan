@@ -1,16 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { assertWholeRupiah, fromRefundCents, toRefundCents } from "./payment-refund-calculation";
 import { prisma } from "../../../lib/db.server";
 import { createMidtransRefund } from "../integrations/midtrans/midtrans.server";
 
 type MoneyInput = string | number;
-
-function cents(value: MoneyInput): bigint {
-  const text = String(value).trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(text)) throw new Error("Nominal refund tidak valid.");
-  const [whole, fraction = ""] = text.split(".");
-  return BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
-}
-const money = (value: bigint) => `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
 
 const reservingStatuses = ["pending_approval", "submitting", "pending_confirmation", "needs_review"] as const;
 
@@ -27,13 +20,13 @@ export async function requestPaymentRefund(input: {
   const reason = input.reason.trim();
   if (reason.length < 5 || reason.length > 500) throw new Error("Alasan refund harus 5–500 karakter.");
   if (!input.idempotencyKey || input.idempotencyKey.length > 120) throw new Error("Idempotency-Key wajib diisi dan maksimal 120 karakter.");
-  const amountCents = cents(input.amount);
-  if (amountCents <= 0n) throw new Error("Nominal refund harus lebih besar dari nol.");
+  const amountCents = toRefundCents(input.amount);
+  assertWholeRupiah(amountCents);
 
   const existing = await prisma.refundRequest.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
   if (existing) {
     if (existing.organizationId !== input.organizationId || existing.paymentId !== input.paymentId ||
-        cents(existing.amount.toString()) !== amountCents || existing.reason !== reason) {
+        toRefundCents(existing.amount.toString()) !== amountCents || existing.reason !== reason) {
       throw new Error("Idempotency-Key sudah digunakan untuk permintaan refund yang berbeda.");
     }
     return existing;
@@ -44,7 +37,7 @@ export async function requestPaymentRefund(input: {
     const raced = await tx.refundRequest.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
     if (raced) {
       if (raced.organizationId !== input.organizationId || raced.paymentId !== input.paymentId ||
-          cents(raced.amount.toString()) !== amountCents || raced.reason !== reason) {
+          toRefundCents(raced.amount.toString()) !== amountCents || raced.reason !== reason) {
         throw new Error("Idempotency-Key sudah digunakan untuk permintaan refund yang berbeda.");
       }
       return raced;
@@ -64,12 +57,12 @@ export async function requestPaymentRefund(input: {
       where: { paymentId: payment.id, invoiceId: gateway.invoiceId },
       _sum: { amount: true },
     });
-    const allocatedCents = cents(allocation._sum.amount?.toString() ?? "0");
+    const allocatedCents = toRefundCents(allocation._sum.amount?.toString() ?? "0");
     const reserved = await tx.refundRequest.findMany({
       where: { paymentId: payment.id, status: { in: [...reservingStatuses, "succeeded"] } },
       select: { amount: true, status: true },
     });
-    const alreadyReserved = reserved.reduce((sum, item) => sum + cents(item.amount.toString()), 0n);
+    const alreadyReserved = reserved.reduce((sum, item) => sum + toRefundCents(item.amount.toString()), 0n);
     if (amountCents + alreadyReserved > allocatedCents) {
       throw new Error("Nominal refund melebihi saldo pembayaran yang dialokasikan dan belum direfund.");
     }
@@ -78,7 +71,7 @@ export async function requestPaymentRefund(input: {
         organizationId: input.organizationId,
         paymentId: payment.id,
         invoiceId: gateway.invoiceId,
-        amount: money(amountCents),
+        amount: fromRefundCents(amountCents),
         reason,
         idempotencyKey: input.idempotencyKey,
         refundKey: `RFD_${randomUUID().replaceAll("-", "")}`,
@@ -93,7 +86,7 @@ export async function requestPaymentRefund(input: {
         entityType: "RefundRequest",
         entityId: refund.id,
         description: "Permintaan refund pembayaran dibuat dan menunggu persetujuan.",
-        metadata: { paymentId: payment.id, invoiceId: gateway.invoiceId, amount: money(amountCents), reason },
+        metadata: { paymentId: payment.id, invoiceId: gateway.invoiceId, amount: fromRefundCents(amountCents), reason },
         ipAddress: input.ipAddress ?? null,
         userAgent: input.userAgent ?? null,
       },
