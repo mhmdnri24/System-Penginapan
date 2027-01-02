@@ -28,8 +28,9 @@ async function main() {
     const anchorDay = property.settings?.billingAnchorDay ?? 28;
     const offsetDays = property.settings?.invoiceGenerationOffsetDays ?? 3;
 
+    let runDate: string | undefined;
     try {
-      const runDate = todayInTimezone(timezone);
+      runDate = todayInTimezone(timezone);
       if (!scheduledBillingAnchor(runDate, anchorDay, offsetDays)) continue;
 
       dueCount += 1;
@@ -58,7 +59,7 @@ async function main() {
         JSON.stringify({
           propertyId: property.id,
           propertyCode: property.code,
-          runDate,
+          runDate: runDate ?? null,
           error: error instanceof Error ? error.message : String(error),
         }) + "\n",
       );
