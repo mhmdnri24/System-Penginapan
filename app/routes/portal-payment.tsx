@@ -35,7 +35,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       status: payment.status, gatewayStatus: gateway?.status ?? null,
       vaNumber, qrImage: isQris && typeof raw.qrCodeUrl === "string" ? `/portal/pembayaran/${payment.id}/qr` : null,
       expiresAt: dateTime(gateway?.expiresAt ?? null),
-      invoices: payment.allocations.map((allocation) => allocation.invoice.invoiceNumber),
+      invoices: payment.allocations.map((allocation) => ({ id: allocation.invoice.id, number: allocation.invoice.invoiceNumber })),
     },
   };
 }
@@ -44,9 +44,11 @@ export default function ResidentPortalPayment({ loaderData }: Route.ComponentPro
   const { payment } = loaderData;
   const successful = payment.status === "success";
   const unknown = payment.gatewayStatus === "unknown" || payment.gatewayStatus === "creating";
+  const backHref = payment.invoices[0]?.id ? `/portal/tagihan/${payment.invoices[0].id}` : "/portal";
+  const backLabel = payment.invoices[0]?.id ? "Kembali ke tagihan" : "Kembali ke portal";
   return (
     <main className="min-h-screen bg-slate-50 pb-10">
-      <header className="bg-emerald-800 px-5 pb-6 pt-6 text-white"><div className="mx-auto max-w-lg"><Link to="/portal" className="text-xs text-emerald-100">← Kembali ke portal</Link><p className="mt-4 text-xs text-emerald-100">INSTRUKSI PEMBAYARAN</p><h1 className="mt-1 text-xl font-bold">{payment.number}</h1></div></header>
+      <header className="bg-emerald-800 px-5 pb-6 pt-6 text-white"><div className="mx-auto max-w-lg"><Link to={backHref} className="inline-flex min-h-10 items-center text-sm font-medium text-emerald-100">← {backLabel}</Link><p className="mt-4 text-xs text-emerald-100">INSTRUKSI PEMBAYARAN</p><h1 className="mt-1 text-xl font-bold">{payment.number}</h1></div></header>
       <section className="mx-auto max-w-lg space-y-4 px-4 pt-5">
         <div className={`rounded-2xl p-4 ${successful ? "bg-emerald-50 text-emerald-800" : unknown ? "bg-amber-50 text-amber-800" : "border border-slate-200 bg-white text-slate-800"}`}>
           <p className="text-sm font-semibold">{successful ? "Pembayaran berhasil" : unknown ? "Pembayaran sedang diverifikasi" : payment.status === "expired" || payment.status === "failed" ? "Transaksi tidak berhasil" : "Menunggu pembayaran"}</p>
@@ -74,10 +76,10 @@ export default function ResidentPortalPayment({ loaderData }: Route.ComponentPro
         <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
           <div className="flex justify-between gap-3"><span className="text-slate-500">Batas pembayaran</span><span className="text-right font-medium">{payment.expiresAt}</span></div>
           <div className="mt-3 flex justify-between gap-3"><span className="text-slate-500">Status</span><span className="font-semibold capitalize">{payment.status === "success" ? "Berhasil" : payment.status === "pending" ? "Menunggu" : payment.status}</span></div>
-          <div className="mt-3 flex justify-between gap-3"><span className="text-slate-500">Invoice</span><span className="text-right font-medium">{payment.invoices.join(", ") || "—"}</span></div>
+          <div className="mt-3 flex justify-between gap-3"><span className="text-slate-500">Invoice</span><span className="text-right font-medium">{payment.invoices.map((invoice) => invoice.number).join(", ") || "—"}</span></div>
         </div>
         {!successful && <Link to={`/portal/pembayaran/${payment.id}`} className="block rounded-xl border border-emerald-700 py-3 text-center text-sm font-semibold text-emerald-800">Perbarui Status</Link>}
-        <Link to="/portal" className="block rounded-xl bg-emerald-700 py-3 text-center text-sm font-semibold text-white">Kembali ke Tagihan Saya</Link>
+        <Link to={backHref} className="block rounded-xl bg-emerald-700 py-3 text-center text-sm font-semibold text-white">{backLabel}</Link>
       </section>
     </main>
   );
