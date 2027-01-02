@@ -32,7 +32,7 @@ export async function listRentalDepositSettlements(organizationId: string) {
       property: { select: { name: true } },
       room: { select: { code: true, name: true } },
       residents: { where: { isPrimary: true }, include: { resident: { select: { fullName: true } } } },
-      depositReceipts: { orderBy: { receivedAt: "desc" }, include: { recordedBy: { select: { name: true } } } },
+      depositReceipts: { orderBy: { receivedAt: "desc" }, include: { recordedBy: { select: { name: true } }, voidedBy: { select: { name: true } } } },
       depositSettlement: {
         include: {
           deductions: { orderBy: { createdAt: "asc" } },
@@ -64,8 +64,9 @@ export async function listRentalDepositSettlements(organizationId: string) {
       id: receipt.id, number: receipt.receiptNumber, amount: receipt.amount.toString(),
       method: receipt.method, reference: receipt.referenceNumber, notes: receipt.notes,
       receivedAt: receipt.receivedAt.toISOString(), recordedBy: receipt.recordedBy.name,
+      voidedAt: receipt.voidedAt?.toISOString() ?? null, voidReason: receipt.voidReason, voidedBy: receipt.voidedBy?.name ?? null,
     })),
-    receivedAmount: fromDepositCents(rental.depositReceipts.reduce((sum, receipt) => sum + amountCents(receipt.amount), 0n)),
+    receivedAmount: fromDepositCents(rental.depositReceipts.filter((receipt) => !receipt.voidedAt).reduce((sum, receipt) => sum + amountCents(receipt.amount), 0n)),
     settlement: rental.depositSettlement ? {
       id: rental.depositSettlement.id, number: rental.depositSettlement.settlementNumber,
       status: rental.depositSettlement.status, receivedAmount: rental.depositSettlement.receivedAmount.toString(),
@@ -131,7 +132,7 @@ export async function recordRentalDepositReceipt(input: {
       });
       if (duplicateReference) throw new Error("Nomor referensi transaksi sudah pernah dicatat sebagai penerimaan deposit.");
     }
-    const receipts = await tx.rentalDepositReceipt.findMany({ where: { rentalId: rental.id }, select: { amount: true } });
+    const receipts = await tx.rentalDepositReceipt.findMany({ where: { rentalId: rental.id, voidedAt: null }, select: { amount: true } });
     const receivedBefore = receipts.reduce((sum, receipt) => sum + amountCents(receipt.amount), 0n);
     if (receivedBefore + cents > amountCents(rental.depositAmount)) throw new Error("Total penerimaan akan melebihi nilai deposit pada kontrak.");
     const raced = await tx.rentalDepositReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
@@ -259,6 +260,34 @@ export async function completeRentalDepositSettlement(input: {
       action: "rental.deposit.settlement.paid", entityType: "RentalDepositSettlement", entityId: current.id,
       description: "Settlement deposit telah diselesaikan.",
       metadata: { settlementNumber: current.settlementNumber, refundAmount: current.refundAmount.toString(), payoutMethod: method ?? null, payoutReference: input.reference ?? null },
+      ipAddress: input.ipAddress, userAgent: input.userAgent });
+    return updated;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
+
+
+export async function voidRentalDepositReceipt(input: {
+  organizationId: string; rentalId: string; receiptId: string; voidedById: string;
+  reason: string; ipAddress?: string | null; userAgent?: string | null;
+}) {
+  const reason = input.reason.trim();
+  if (reason.length < 5 || reason.length > 500) throw new Error("Alasan pembatalan kuitansi harus 5–500 karakter.");
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "rentals" WHERE "id" = ${input.rentalId}::uuid FOR UPDATE`;
+    const rental = await tx.rental.findFirst({ where: { id: input.rentalId, organizationId: input.organizationId } });
+    if (!rental) throw new Error("Kontrak tidak ditemukan.");
+    const settlement = await tx.rentalDepositSettlement.findUnique({ where: { rentalId: rental.id } });
+    if (settlement && settlement.status !== "rejected") throw new Error("Kuitansi tidak dapat dibatalkan setelah settlement diajukan.");
+    const receipt = await tx.rentalDepositReceipt.findFirst({ where: { id: input.receiptId, rentalId: rental.id, organizationId: input.organizationId } });
+    if (!receipt) throw new Error("Kuitansi deposit tidak ditemukan.");
+    if (receipt.voidedAt) throw new Error("Kuitansi deposit sudah dibatalkan.");
+    const updated = await tx.rentalDepositReceipt.update({ where: { id: receipt.id }, data: {
+      voidedAt: new Date(), voidedById: input.voidedById, voidReason: reason,
+    } });
+    await logDeposit(tx, { organizationId: input.organizationId, userId: input.voidedById,
+      action: "rental.deposit.receipt.voided", entityType: "RentalDepositReceipt", entityId: receipt.id,
+      description: "Membatalkan kuitansi deposit " + receipt.receiptNumber + ".",
+      metadata: { rentalId: rental.id, receiptNumber: receipt.receiptNumber, amount: receipt.amount.toString(), reason },
       ipAddress: input.ipAddress, userAgent: input.userAgent });
     return updated;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
