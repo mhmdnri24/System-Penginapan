@@ -55,6 +55,14 @@ export async function recordCashPayment(input: {
         throw new Error("Penghuni utama aktif belum terhubung ke invoice.");
       }
 
+      const activeGateway = await tx.paymentGatewayTransaction.findFirst({
+        where: { invoiceId: invoice.id, provider: "midtrans", status: { in: ["creating", "pending", "unknown"] } },
+        select: { id: true },
+      });
+      if (activeGateway) {
+        throw new Error("Masih ada transaksi online aktif untuk invoice ini. Selesaikan atau tunggu statusnya terkonfirmasi sebelum menerima pembayaran cash.");
+      }
+
       const aggregate = await tx.paymentAllocation.aggregate({
         where: { invoiceId: invoice.id },
         _sum: { amount: true, refundedAmount: true },
