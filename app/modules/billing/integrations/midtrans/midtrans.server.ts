@@ -527,6 +527,7 @@ export async function getMidtransCoreQrImage(qrCodeUrl: string) {
     throw new Error("URL QRIS tidak termasuk endpoint Midtrans yang diizinkan.");
   }
   const response = await fetch(url, {
+    redirect: "error",
     headers: { Authorization: authorization(config.serverKey), Accept: "image/png" },
   });
   if (!response.ok) throw new Error(`Gagal mengambil gambar QRIS dari Midtrans (${response.status}).`);
