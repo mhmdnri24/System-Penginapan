@@ -15,6 +15,9 @@ type Values = {
 type Props = { options: Options; value?: Values; busy: boolean; cancelTo: string };
 
 export function RentalForm({ options, value, busy, cancelTo }: Props) {
+  const [propertyId, setPropertyId] = useState(value?.propertyId ?? "");
+  const [roomId, setRoomId] = useState(value?.roomId ?? "");
+  const availableRooms = options.rooms.filter((room) => room.propertyId === propertyId);
   return (
     <Form method="post" className="space-y-4">
       {(!options.properties.length || !options.rooms.length || !options.residents.length) && (
