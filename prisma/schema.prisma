@@ -591,7 +591,7 @@ model Invoice {
 
 model InvoicePenalty {
   id                       String    @id @default(uuid()) @db.Uuid
-  invoiceId                String    @db.Uuid
+  invoiceId                String    @unique @db.Uuid
   idempotencyKey           String    @unique @db.VarChar(160)
   amount                   Decimal   @db.Decimal(15, 2)
   principalOutstanding     Decimal   @db.Decimal(15, 2)
