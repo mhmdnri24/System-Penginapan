@@ -22,8 +22,8 @@ test("scheduled billing supports a zero-day offset on the anchor date", () => {
   assert.equal(formatDateOnly(anchor), "2027-01-28");
 });
 
-test("scheduled billing respects month-end anchor fallback", () => {
-  const anchor = scheduledBillingAnchor("2027-02-25", 28, 3);
+test("scheduled billing respects anchor-day fallback in February", () => {
+  const anchor = scheduledBillingAnchor("2027-02-25", 31, 3);
   assert.ok(anchor);
   assert.equal(formatDateOnly(anchor), "2027-02-28");
 });
