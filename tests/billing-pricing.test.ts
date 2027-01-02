@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateInitialRentCharge, calculateFinalCycleRentCharge } from "../app/modules/billing/services/billing-pricing.server";
+import { calculateInitialRentCharge, calculateFinalCycleRentCharge, calculateRecurringRentCharge } from "../app/modules/billing/services/billing-pricing.server";
 import { nextAnchorAfter, formatDateOnly } from "../app/modules/billing/services/billing-calendar.server";
 
 const defaults = {
@@ -73,4 +73,44 @@ test("final partial cycle is prorated without short-stay markup", () => {
 test("anchor day 31 falls back to the last day in February", () => {
   assert.equal(formatDateOnly(nextAnchorAfter("2027-02-27", 31)), "2027-02-28");
   assert.equal(formatDateOnly(nextAnchorAfter("2027-02-28", 31)), "2027-03-31");
+});
+
+test("configured rounding mode is applied to recurring rent amounts", () => {
+  assert.equal(calculateRecurringRentCharge("100.50", "HALF_UP"), 101);
+  assert.equal(calculateRecurringRentCharge("100.50", "HALF_EVEN"), 100);
+  assert.equal(calculateRecurringRentCharge("100.50", "FLOOR"), 100);
+  assert.equal(calculateRecurringRentCharge("100.50", "CEIL"), 101);
+});
+
+test("HALF_EVEN rounds an exact tie to the nearest even rupiah", () => {
+  assert.equal(calculateRecurringRentCharge("101.50", "HALF_EVEN"), 102);
+});
+
+test("initial rent calculation applies configured rounding mode", () => {
+  const input = {
+    ...defaults,
+    monthlyRent: "100.50",
+    startDate: "2027-01-28",
+    shortStayPricingMode: "none" as const,
+    minimumChargeDays: 1,
+    shortStayMaxDays: 7,
+  };
+  assert.equal(calculateInitialRentCharge({ ...input, roundingMode: "HALF_UP" }).totalRentCharge, 101);
+  assert.equal(calculateInitialRentCharge({ ...input, roundingMode: "HALF_EVEN" }).totalRentCharge, 100);
+  assert.equal(calculateInitialRentCharge({ ...input, roundingMode: "FLOOR" }).totalRentCharge, 100);
+  assert.equal(calculateInitialRentCharge({ ...input, roundingMode: "CEIL" }).totalRentCharge, 101);
+});
+
+test("final-cycle rent calculation applies configured rounding mode", () => {
+  const input = {
+    monthlyRent: "100.50",
+    periodStart: "2027-01-28",
+    periodEndExclusive: "2027-02-28",
+    billingAnchorDay: 28,
+    prorataMethod: "actual_calendar_days" as const,
+  };
+  assert.equal(calculateFinalCycleRentCharge({ ...input, roundingMode: "HALF_UP" }).amount, 101);
+  assert.equal(calculateFinalCycleRentCharge({ ...input, roundingMode: "HALF_EVEN" }).amount, 100);
+  assert.equal(calculateFinalCycleRentCharge({ ...input, roundingMode: "FLOOR" }).amount, 100);
+  assert.equal(calculateFinalCycleRentCharge({ ...input, roundingMode: "CEIL" }).amount, 101);
 });
