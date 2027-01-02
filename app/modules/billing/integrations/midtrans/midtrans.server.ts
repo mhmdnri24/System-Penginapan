@@ -259,6 +259,12 @@ export type MidtransNotification = {
   refund_amount?: string;
   refund_chargeback_id?: string | number;
   bank_confirmed_at?: string;
+  refunds?: Array<{
+    refund_key?: string;
+    refund_amount?: string;
+    refund_chargeback_id?: string | number;
+    bank_confirmed_at?: string;
+  }>;
 };
 
 function statusRank(status: string) {
@@ -287,6 +293,7 @@ function eventFingerprint(payload: MidtransNotification) {
       payload.fraud_status ?? "",
       payload.refund_key ?? "",
       payload.bank_confirmed_at ?? "",
+      JSON.stringify(payload.refunds ?? []),
     ].join("|"))
     .digest("hex");
 }
@@ -449,15 +456,24 @@ export async function processMidtransNotification(payload: MidtransNotification)
 
       const isRefundNotification = status === "refund" || status === "partial_refund";
       let refundNotificationMatched = false;
-      if (isRefundNotification && payload.refund_key) {
-        const refundResult = await applyMidtransRefundNotification(tx, {
-          paymentId: gateway.paymentId,
-          refundKey: payload.refund_key,
-          refundAmount: payload.refund_amount,
-          bankConfirmedAt: payload.bank_confirmed_at,
-          payload: payload as object,
-        });
-        refundNotificationMatched = refundResult.matched;
+      if (isRefundNotification) {
+        const refundEntries = payload.refunds?.length
+          ? payload.refunds
+          : payload.refund_key
+            ? [{ refund_key: payload.refund_key, refund_amount: payload.refund_amount, refund_chargeback_id: payload.refund_chargeback_id, bank_confirmed_at: payload.bank_confirmed_at }]
+            : [];
+        for (const entry of refundEntries) {
+          if (!entry.refund_key) continue;
+          const refundResult = await applyMidtransRefundNotification(tx, {
+            paymentId: gateway.paymentId,
+            refundKey: entry.refund_key,
+            refundAmount: entry.refund_amount,
+            bankConfirmedAt: entry.bank_confirmed_at ?? payload.bank_confirmed_at,
+            providerRefundId: entry.refund_chargeback_id == null ? undefined : String(entry.refund_chargeback_id),
+            payload: payload as object,
+          });
+          refundNotificationMatched = refundNotificationMatched || refundResult.matched;
+        }
       }
       await tx.paymentWebhook.update({
         where: { id: webhook.id },
