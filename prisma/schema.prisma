@@ -680,8 +680,9 @@ model PaymentAllocation {
   id        String   @id @default(uuid()) @db.Uuid
   paymentId String   @db.Uuid
   invoiceId String   @db.Uuid
-  amount    Decimal  @db.Decimal(15, 2)
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  amount         Decimal  @db.Decimal(15, 2)
+  refundedAmount Decimal  @default(0) @db.Decimal(15, 2)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
