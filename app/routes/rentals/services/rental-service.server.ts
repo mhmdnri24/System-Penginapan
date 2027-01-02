@@ -4,6 +4,7 @@ import { prisma } from "../../../lib/db.server";
 import { generateInitialInvoice } from "../../../modules/billing/services/billing-invoice.server";
 import { formatDateOnly, parseDateOnly, todayInTimezone, toDatabaseDate } from "../../../modules/billing/services/billing-calendar.server";
 import { terminationBillingPeriodStart } from "./rental-termination-calculation";
+import { calculateRoomAvailability } from "./rental-room-availability";
 import { calculateFinalCycleRentCharge, type RoundingMode } from "../../../modules/billing/services/billing-pricing.server";
 import { z } from "zod";
 
@@ -153,6 +154,30 @@ export async function getRentalFormOptions(actor: RentalActor) {
       orderBy: { fullName: "asc" },
     }),
   ]);
+
+  const roomIds = rooms.map((room) => room.id);
+  const activeRentals = roomIds.length
+    ? await prisma.rental.findMany({
+        where: { organizationId: actor.organizationId, status: "active", roomId: { in: roomIds } },
+        select: {
+          roomId: true,
+          startDate: true,
+          endDate: true,
+          residents: { where: { status: "active" }, select: { id: true } },
+        },
+      })
+    : [];
+  const occupancyByRoom = new Map<string, { startDate: string; endDate: string | null; occupiedResidents: number }[]>();
+  for (const rental of activeRentals) {
+    const periods = occupancyByRoom.get(rental.roomId) ?? [];
+    periods.push({
+      startDate: dateText(rental.startDate)!,
+      endDate: dateText(rental.endDate),
+      occupiedResidents: rental.residents.length,
+    });
+    occupancyByRoom.set(rental.roomId, periods);
+  }
+
   return {
     properties,
     rooms: rooms.map((r) => ({
@@ -160,6 +185,7 @@ export async function getRentalFormOptions(actor: RentalActor) {
       depositAmount: Number(r.depositAmount), capacity: r.capacity,
       propertyId: r.floor.building.propertyId, propertyName: r.floor.building.property.name,
       buildingName: r.floor.building.name, roomTypeName: r.roomType.name,
+      occupancyPeriods: occupancyByRoom.get(r.id) ?? [],
     })),
     residents,
   };
@@ -277,11 +303,25 @@ export async function activateRental(actor: RentalActor, rentalId: string) {
           startDate: { lt: rental.endDate ?? new Date("9999-12-31T00:00:00.000Z") },
           OR: [{ endDate: null }, { endDate: { gt: rental.startDate } }],
         },
-        select: { residents: { where: { status: "active" }, select: { id: true } } },
+        select: {
+          startDate: true,
+          endDate: true,
+          residents: { where: { status: "active" }, select: { id: true } },
+        },
       });
-      const occupiedResidents = occupiedRentals.reduce((sum, item) => sum + item.residents.length, 0);
       const requestedResidents = rental.residents.filter((link) => link.status === "active" && link.resident.status === "active").length;
-      if (occupiedResidents + requestedResidents > rental.room.capacity) {
+      const availability = calculateRoomAvailability(
+        occupiedRentals.map((item) => ({
+          startDate: dateText(item.startDate)!,
+          endDate: dateText(item.endDate),
+          occupiedResidents: item.residents.length,
+        })),
+        dateText(rental.startDate)!,
+        dateText(rental.endDate) ?? "",
+        rental.room.capacity,
+        requestedResidents,
+      );
+      if (!availability?.available) {
         throw new Error("Kapasitas kamar tidak mencukupi untuk periode sewa ini.");
       }
       await tx.rental.update({ where: { id: rentalId }, data: { status: "active" } });
