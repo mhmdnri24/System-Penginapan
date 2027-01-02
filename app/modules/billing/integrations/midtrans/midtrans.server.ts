@@ -238,12 +238,6 @@ export async function createMidtransSnapPayment(input: {
         where: { id: gatewayTransaction.id },
         data: { status: "unknown", rawResponse: { uncertainty: message.slice(0, 500) } },
       });
-      return {
-        paymentId: payment.id, orderId, method: input.method === "qris" ? "qris" : "bank_transfer",
-        bank: input.method === "qris" ? null : input.method,
-        vaNumber: null, qrCodeUrl: null, expiresAt: null, status: "unknown",
-        reused: false, message: "Status transaksi sedang diverifikasi. Jangan membuat pembayaran baru untuk tagihan ini.",
-      };
     }
     throw error;
   }
@@ -496,8 +490,13 @@ export async function createMidtransCorePayment(input: {
         where: { id: gatewayTransaction.id },
         data: { status: "unknown", rawResponse: { uncertainty: message.slice(0, 500) } },
       });
+      return {
+        paymentId: payment.id, orderId, method: input.method === "qris" ? "qris" : "bank_transfer",
+        bank: input.method === "qris" ? null : input.method,
+        vaNumber: null, qrCodeUrl: null, expiresAt: null, status: "unknown",
+        reused: false, message: "Status transaksi sedang diverifikasi. Jangan membuat pembayaran baru untuk tagihan ini.",
+      };
     }
-    throw error;
   }
 }
 
