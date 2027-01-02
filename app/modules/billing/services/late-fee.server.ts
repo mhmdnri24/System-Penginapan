@@ -49,7 +49,7 @@ export async function assessLateFees(asOf = new Date()) {
   return { asOf: assessmentDate, assessedCount, skippedCount, failedCount: errors.length, errors };
 }
 
-export async function reverseLateFee(input: { penaltyId: string; reason: string; userId?: string | null }) {
+export async function reverseLateFee(input: { penaltyId: string; reason: string; userId?: string | null; ipAddress?: string | null; userAgent?: string | null }) {
   const reason = input.reason.trim();
   if (reason.length < 5) throw new Error("Alasan pembatalan denda minimal 5 karakter.");
   return prisma.$transaction(async (tx) => {
@@ -63,7 +63,7 @@ export async function reverseLateFee(input: { penaltyId: string; reason: string;
     if (cents(invoice.paidAmount) > principal) throw new Error("Denda tidak dapat dibatalkan karena pembayaran telah mencakup sebagian denda.");
     await tx.invoicePenalty.update({ where: { id: penalty.id }, data: { status: "reversed", reversedAt: new Date(), reversedBy: input.userId ?? null, reversalReason: reason } });
     await tx.invoice.update({ where: { id: invoice.id }, data: { penaltyAmount: { decrement: penalty.amount }, totalAmount: { decrement: penalty.amount }, status: cents(invoice.paidAmount) >= principal ? "paid" : "overdue" } });
-    await tx.activityLog.create({ data: { organizationId: penalty.invoice.rental.organizationId, userId: input.userId ?? null, action: "billing.late_fee.reversed", entityType: "InvoicePenalty", entityId: penalty.id, description: "Denda keterlambatan dibatalkan.", metadata: { invoiceId: invoice.id, amount: penalty.amount.toString(), reason } } });
+    await tx.activityLog.create({ data: { organizationId: penalty.invoice.rental.organizationId, userId: input.userId ?? null, action: "billing.late_fee.reversed", entityType: "InvoicePenalty", entityId: penalty.id, description: "Denda keterlambatan dibatalkan.", metadata: { invoiceId: invoice.id, amount: penalty.amount.toString(), reason }, ipAddress: input.ipAddress ?? null, userAgent: input.userAgent ?? null } });
     return tx.invoicePenalty.findUniqueOrThrow({ where: { id: penalty.id } });
   }, { isolationLevel: "Serializable" });
 }
