@@ -52,6 +52,7 @@ export async function assessLateFees(asOf = new Date()) {
 export async function reverseLateFee(input: { penaltyId: string; reason: string; userId?: string | null; ipAddress?: string | null; userAgent?: string | null }) {
   const reason = input.reason.trim();
   if (reason.length < 5) throw new Error("Alasan pembatalan denda minimal 5 karakter.");
+  if (reason.length > 500) throw new Error("Alasan pembatalan denda maksimal 500 karakter.");
   return prisma.$transaction(async (tx) => {
     const penalty = await tx.invoicePenalty.findUnique({ where: { id: input.penaltyId }, include: { invoice: { include: { rental: true } } } });
     if (!penalty) throw new Error("Catatan denda tidak ditemukan.");
@@ -59,6 +60,7 @@ export async function reverseLateFee(input: { penaltyId: string; reason: string;
     const current = await tx.invoicePenalty.findUnique({ where: { id: penalty.id } });
     if (!current || current.status !== "assessed") throw new Error("Denda sudah dibatalkan atau tidak aktif.");
     const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: penalty.invoiceId } });
+    if (invoice.status === "draft" || invoice.status === "cancelled") throw new Error("Denda pada invoice draft atau dibatalkan tidak dapat diproses.");
     const principal = Math.max(0, cents(invoice.subtotal) - cents(invoice.discountAmount));
     if (cents(invoice.paidAmount) > principal) throw new Error("Denda tidak dapat dibatalkan karena pembayaran telah mencakup sebagian denda.");
     await tx.invoicePenalty.update({ where: { id: penalty.id }, data: { status: "reversed", reversedAt: new Date(), reversedBy: input.userId ?? null, reversalReason: reason } });
