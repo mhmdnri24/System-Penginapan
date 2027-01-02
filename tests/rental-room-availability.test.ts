@@ -24,8 +24,8 @@ test("an open-ended requested rental includes future active occupancy", () => {
 });
 
 test("sequential active rentals are not incorrectly added together", () => {
-  const result = calculateRoomAvailability(periods, "2027-01-01", "2027-01-20", 2);
-  assert.deepEqual(result, { occupiedResidents: 2, remainingCapacity: 0, capacity: 2, available: false });
+  const result = calculateRoomAvailability(periods, "2027-01-01", "2027-01-20", 3);
+  assert.deepEqual(result, { occupiedResidents: 2, remainingCapacity: 1, capacity: 3, available: true });
 });
 
 test("overlapping occupancy that reaches capacity is reported as unavailable", () => {
