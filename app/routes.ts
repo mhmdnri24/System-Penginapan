@@ -8,7 +8,10 @@ import {
 export default [
   layout("routes/admin-layout.tsx", [
     index("routes/dashboard.tsx"),
-    route("reservasi", "routes/placeholder.tsx", { id: "reservasi" }),
+    route("reservasi", "routes/rentals/rentals._index.tsx", { id: "reservasi" }),
+    route("reservasi/baru", "routes/rentals/rentals.new.tsx", { id: "reservasi-new" }),
+    route("reservasi/:rentalId", "routes/rentals/$rental-id.tsx", { id: "reservasi-detail" }),
+    route("reservasi/:rentalId/edit", "routes/rentals/$rental-id.edit.tsx", { id: "reservasi-edit" }),
 
  
      
