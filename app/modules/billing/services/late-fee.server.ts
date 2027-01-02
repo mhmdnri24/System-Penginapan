@@ -1,6 +1,6 @@
 import { prisma } from "../../../lib/db.server";
 
-type FeeType = "fixed" | "percent";
+import { calculateLateFee } from "./late-fee-calculation";
 
 function cents(value: { toString(): string } | string | number): number {
   const raw = typeof value === "object" ? value.toString() : String(value);
@@ -9,13 +9,6 @@ function cents(value: { toString(): string } | string | number): number {
   return Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
 }
 const money = (value: number) => (value / 100).toFixed(2);
-
-export function calculateLateFee(input: { principalOutstanding: number; feeType: FeeType; feeValue: number }): number {
-  if (!Number.isFinite(input.principalOutstanding) || input.principalOutstanding <= 0 || !Number.isFinite(input.feeValue) || input.feeValue <= 0) return 0;
-  if (input.feeType === "fixed") return Math.round(input.feeValue * 100);
-  if (input.feeType === "percent") return Math.round(input.principalOutstanding * input.feeValue * 100);
-  throw new Error("Jenis denda tidak didukung.");
-}
 
 function dateOnly(value: Date) { return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate())); }
 function addDays(value: Date, days: number) { const d = dateOnly(value); d.setUTCDate(d.getUTCDate() + days); return d; }
