@@ -62,7 +62,7 @@ export async function reverseLateFee(input: { penaltyId: string; reason: string;
     const principal = Math.max(0, cents(invoice.subtotal) - cents(invoice.discountAmount));
     if (cents(invoice.paidAmount) > principal) throw new Error("Denda tidak dapat dibatalkan karena pembayaran telah mencakup sebagian denda.");
     await tx.invoicePenalty.update({ where: { id: penalty.id }, data: { status: "reversed", reversedAt: new Date(), reversedBy: input.userId ?? null, reversalReason: reason } });
-    await tx.invoice.update({ where: { id: invoice.id }, data: { penaltyAmount: { decrement: penalty.amount }, totalAmount: { decrement: penalty.amount }, status: cents(invoice.paidAmount) === 0 ? "unpaid" : "partial" } });
+    await tx.invoice.update({ where: { id: invoice.id }, data: { penaltyAmount: { decrement: penalty.amount }, totalAmount: { decrement: penalty.amount }, status: cents(invoice.paidAmount) >= principal ? "paid" : "overdue" } });
     await tx.activityLog.create({ data: { organizationId: penalty.invoice.rental.organizationId, userId: input.userId ?? null, action: "billing.late_fee.reversed", entityType: "InvoicePenalty", entityId: penalty.id, description: "Denda keterlambatan dibatalkan.", metadata: { invoiceId: invoice.id, amount: penalty.amount.toString(), reason } } });
     return tx.invoicePenalty.findUniqueOrThrow({ where: { id: penalty.id } });
   }, { isolationLevel: "Serializable" });
