@@ -1,6 +1,6 @@
 import { prisma } from "../../../lib/db.server";
 
-import { calculateLateFee, type LateFeeType as FeeType } from "./late-fee-calculation";
+import { calculateLateFee, isPastDueAfterGracePeriod, type LateFeeType as FeeType } from "./late-fee-calculation";
 
 function cents(value: { toString(): string } | string | number): number {
   const raw = typeof value === "object" ? value.toString() : String(value);
@@ -32,11 +32,16 @@ export async function assessLateFees(asOf = new Date()) {
         const grace = settings?.gracePeriodDays ?? 3;
         const feeType = (settings?.lateFeeType ?? "fixed") as FeeType;
         const feeValue = Number((settings?.lateFeeValue ?? 0).toString());
-        if (assessmentDate <= addDays(invoice.dueDate, grace)) return false;
+        if (!isPastDueAfterGracePeriod({ assessmentDate, dueDate: invoice.dueDate, gracePeriodDays: grace })) return false;
         const principal = Math.max(0, cents(invoice.subtotal) - cents(invoice.discountAmount) - cents(invoice.paidAmount));
         if (principal <= 0) return false;
+
+        // Overdue is a payment state, independent of whether the property charges a late fee.
+        // Do not leave an unpaid invoice marked as merely unpaid when its grace period has elapsed.
+        await tx.invoice.update({ where: { id: invoice.id }, data: { status: "overdue" } });
+
         const amountCents = calculateLateFee({ principalOutstanding: principal / 100, feeType, feeValue });
-        if (amountCents <= 0) return false;
+        if (amountCents <= 0) return true;
         const amount = money(amountCents);
         await tx.invoicePenalty.create({ data: { invoiceId: invoice.id, idempotencyKey: "late-fee:" + invoice.id, amount, principalOutstanding: money(principal), feeType, feeValue: money(Math.round(feeValue * 100)), gracePeriodDays: grace, dueDate: invoice.dueDate, assessedAt: asOf } });
         await tx.invoice.update({ where: { id: invoice.id }, data: { penaltyAmount: { increment: amount }, totalAmount: { increment: amount }, status: "overdue" } });
