@@ -103,7 +103,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       orderBy: { name: "asc" },
     }),
     prisma.invoice.aggregate({
-      where: baseWhere,
+      where: { AND: [baseWhere, { status: { notIn: ["draft", "cancelled"] } }] },
       _count: { _all: true },
       _sum: { totalAmount: true, paidAmount: true },
     }),
@@ -161,12 +161,13 @@ export default function InvoicesPage({ loaderData }: Route.ComponentProps) {
     { label: "Total Invoice", value: summary.totalInvoices.toLocaleString("id-ID"), note: "Seluruh invoice organisasi" },
     { label: "Nilai Tagihan", value: summary.billed, note: "Akumulasi nilai invoice" },
     { label: "Pembayaran Masuk", value: summary.collected, note: "Akumulasi pembayaran tercatat" },
+    { label: "Sisa Tagihan", value: summary.outstanding, note: "Saldo invoice yang belum lunas" },
     { label: "Saldo Terlambat", value: summary.overdueBalance, note: `${summary.overdueCount.toLocaleString("id-ID")} invoice terlambat` },
   ];
   return (
     <div className="space-y-5">
       <PageHeader title="Tagihan" description="Pantau invoice sewa, penerimaan pembayaran, saldo penghuni, dan keterlambatan." />
-      <section aria-label="Ringkasan tagihan" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Ringkasan tagihan" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {stats.map((item, index) => (
           <Card key={item.label} className={`dashboard-card dashboard-kpi ${["kpi-green", "kpi-blue", "kpi-purple", "kpi-orange"][index]}`}>
             <p className="text-sm font-semibold text-slate-500">{item.label}</p>
