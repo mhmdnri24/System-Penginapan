@@ -36,7 +36,7 @@ export function RentalForm({ options, value, busy, cancelTo }: Props) {
       {(!options.properties.length || !options.rooms.length || !options.residents.length) && (
         <Alert tone="warning" title="Data master belum lengkap" children="Pastikan properti aktif, kamar aktif, dan penghuni aktif sudah tersedia sebelum membuat sewa." />
       )}
-      <Section title="Informasi sewa" description="Tentukan properti, kamar, dan periode kontrak. Ketersediaan dihitung dari kontrak aktif pada tanggal yang dipilih.">
+      <Section title="Informasi sewa" description="Tentukan properti, kamar, dan periode kontrak. Ketersediaan dihitung dari kontrak aktif pada tanggal yang dipilih. Draft belum mengunci kapasitas; validasi final dilakukan saat aktivasi.">
         <Field label="Kode sewa" required><Input name="rentalCode" defaultValue={value?.rentalCode ?? ""} placeholder="RNT-2027-001" required /></Field>
         <Field label="Properti" required>
           <Select name="propertyId" value={propertyId} onChange={(event) => { setPropertyId(event.target.value); setRoomId(""); }} required>
