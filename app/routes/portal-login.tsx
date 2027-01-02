@@ -38,9 +38,9 @@ export async function action({ request }: Route.ActionArgs) {
 
   const user = await prisma.user.findUnique({
     where: { email },
-    include: { resident: { select: { id: true, organizationId: true, status: true, organization: { select: { status: true } } } } },
+    include: { resident: { select: { id: true, organizationId: true, status: true, organization: { select: { status: true } } } }, memberships: { select: { id: true } } },
   });
-  if (!user || !user.isActive || !user.resident || user.resident.status !== "active" || user.resident.organization.status !== "active" ||
+  if (!user || !user.isActive || user.memberships.length > 0 || !user.resident || user.resident.status !== "active" || user.resident.organization.status !== "active" ||
       !(await verifyPassword(password, user.password))) {
     return { error: "Email atau password salah, atau akun portal belum aktif." };
   }
