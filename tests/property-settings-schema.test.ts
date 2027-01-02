@@ -32,3 +32,13 @@ test("percentage late fee cannot exceed 100 percent", () => {
     lateFeeValue: "100.01",
   }).success, false);
 });
+
+
+test("property settings accept billing anchor day 31", () => {
+  assert.equal(propertySettingsSchema.parse({ ...defaults, billingAnchorDay: 31 }).billingAnchorDay, 31);
+});
+
+test("late fee value matches the database two-decimal precision", () => {
+  assert.equal(propertySettingsSchema.safeParse({ ...defaults, lateFeeValue: "10.125" }).success, false);
+  assert.equal(propertySettingsSchema.safeParse({ ...defaults, lateFeeValue: "10.12" }).success, true);
+});
