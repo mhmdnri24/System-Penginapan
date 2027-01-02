@@ -175,7 +175,7 @@ export async function submitRentalDepositSettlement(input: {
     await tx.$queryRaw`SELECT "id" FROM "rentals" WHERE "id" = ${input.rentalId}::uuid FOR UPDATE`;
     const rental = await tx.rental.findFirst({ where: { id: input.rentalId, organizationId: input.organizationId } });
     if (!rental || !["terminated", "expired"].includes(rental.status)) throw new Error("Settlement hanya dapat diajukan setelah kontrak berakhir atau dihentikan.");
-    const receipts = await tx.rentalDepositReceipt.findMany({ where: { rentalId: rental.id }, select: { amount: true } });
+    const receipts = await tx.rentalDepositReceipt.findMany({ where: { rentalId: rental.id, voidedAt: null }, select: { amount: true } });
     const received = receipts.reduce((sum, receipt) => sum + amountCents(receipt.amount), 0n);
     const calculation = calculateDepositSettlement(fromDepositCents(received), normalized.map((d) => d.amount));
     const existing = await tx.rentalDepositSettlement.findUnique({ where: { rentalId: rental.id } });
