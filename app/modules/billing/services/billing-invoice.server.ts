@@ -8,6 +8,7 @@ import {
   parseDateOnly,
   toDatabaseDate,
   todayInTimezone,
+  scheduledBillingAnchor,
 } from "./billing-calendar.server";
 import type { RoundingMode } from "./billing-pricing.server";
 import {
@@ -380,10 +381,9 @@ export async function runScheduledBilling(propertyId: string, runDate: string | 
   const settings = await prisma.propertySetting.findUnique({ where: { propertyId } });
   const anchorDay = settings?.billingAnchorDay ?? 28;
   const generationOffset = settings?.invoiceGenerationOffsetDays ?? 3;
-  const anchorOnOrAfterRunDate = nextAnchorAfter(addDays(date, -1), anchorDay);
-  const daysUntilAnchor = Math.round((anchorOnOrAfterRunDate.getTime() - date.getTime()) / 86_400_000);
-  if (daysUntilAnchor !== generationOffset) {
-    throw new Error(`Billing job dijadwalkan H-${generationOffset}; ${formatDateOnly(date)} adalah H-${daysUntilAnchor}.`);
+  const anchorOnGenerationDate = scheduledBillingAnchor(date, anchorDay, generationOffset);
+  if (!anchorOnGenerationDate) {
+    throw new Error(`Billing job dijadwalkan H-${generationOffset}; ${formatDateOnly(date)} bukan tanggal generate invoice untuk anchor ${anchorDay}.`);
   }
-  return runPropertyBilling(propertyId, anchorOnOrAfterRunDate, date);
+  return runPropertyBilling(propertyId, anchorOnGenerationDate, date);
 }
