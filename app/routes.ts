@@ -49,6 +49,7 @@ export default [
 
     route("tagihan", "routes/invoices.tsx", { id: "tagihan" }),
     route("tagihan/:invoiceId", "routes/invoices.$invoiceId.tsx", { id: "invoice-detail" }),
+    route("tagihan/:invoiceId/pembayaran-cash", "routes/cash-payment.tsx", { id: "cash-payment" }),
     route("utilitas", "routes/utilities/utilities._index.tsx", { id: "utilitas" }),
     route("smart-lock", "routes/smart-lock/smart-lock._index.tsx", { id: "smart-lock" }),
     route("pengaturan/billing", "routes/billing-settings.tsx", {
