@@ -1,6 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { prisma } from "../../../../lib/db.server";
+import { applyMidtransRefundNotification } from "../../services/payment-refund-webhook.server";
 
 const PROVIDER = "midtrans";
 
@@ -254,6 +255,16 @@ export type MidtransNotification = {
   merchant_id?: string;
   settlement_time?: string;
   transaction_time?: string;
+  refund_key?: string;
+  refund_amount?: string;
+  refund_chargeback_id?: string | number;
+  bank_confirmed_at?: string;
+  refunds?: Array<{
+    refund_key?: string;
+    refund_amount?: string;
+    refund_chargeback_id?: string | number;
+    bank_confirmed_at?: string;
+  }>;
 };
 
 function statusRank(status: string) {
@@ -280,6 +291,9 @@ function eventFingerprint(payload: MidtransNotification) {
       payload.status_code,
       payload.gross_amount,
       payload.fraud_status ?? "",
+      payload.refund_key ?? "",
+      payload.bank_confirmed_at ?? "",
+      JSON.stringify(payload.refunds ?? []),
     ].join("|"))
     .digest("hex");
 }
@@ -400,9 +414,9 @@ export async function processMidtransNotification(payload: MidtransNotification)
         if (!invoice) throw new Error("Invoice transaksi tidak ditemukan.");
         const allocationAggregate = await tx.paymentAllocation.aggregate({
           where: { invoiceId: invoice.id },
-          _sum: { amount: true },
+          _sum: { amount: true, refundedAmount: true },
         });
-        const alreadyAllocated = Number(allocationAggregate._sum.amount?.toString() ?? "0");
+        const alreadyAllocated = Number(allocationAggregate._sum.amount?.toString() ?? "0") - Number(allocationAggregate._sum.refundedAmount?.toString() ?? "0");
         const outstanding = Math.max(0, Number(invoice.totalAmount.toString()) - alreadyAllocated);
         const paymentAmount = Number(gateway.payment.amount.toString());
         const allocateAmount = Math.min(outstanding, paymentAmount);
@@ -420,7 +434,7 @@ export async function processMidtransNotification(payload: MidtransNotification)
           where: { invoiceId: invoice.id },
           _sum: { amount: true },
         });
-        const paidAmount = Number(updatedAggregate._sum.amount?.toString() ?? "0");
+        const paidAmount = Number(updatedAggregate._sum.amount?.toString() ?? "0") - Number(updatedAggregate._sum.refundedAmount?.toString() ?? "0");
         await tx.invoice.update({
           where: { id: invoice.id },
           data: {
@@ -440,13 +454,35 @@ export async function processMidtransNotification(payload: MidtransNotification)
       }
     }
 
-      const requiresRefundReview = status === "refund" || status === "partial_refund";
+      const isRefundNotification = status === "refund" || status === "partial_refund";
+      let refundNotificationMatched = false;
+      if (isRefundNotification) {
+        const refundEntries = payload.refunds?.length
+          ? payload.refunds
+          : payload.refund_key
+            ? [{ refund_key: payload.refund_key, refund_amount: payload.refund_amount, refund_chargeback_id: payload.refund_chargeback_id, bank_confirmed_at: payload.bank_confirmed_at }]
+            : [];
+        for (const entry of refundEntries) {
+          if (!entry.refund_key) continue;
+          const refundResult = await applyMidtransRefundNotification(tx, {
+            paymentId: gateway.paymentId,
+            refundKey: entry.refund_key,
+            refundAmount: entry.refund_amount,
+            bankConfirmedAt: entry.bank_confirmed_at ?? payload.bank_confirmed_at,
+            providerRefundId: entry.refund_chargeback_id == null ? undefined : String(entry.refund_chargeback_id),
+            payload: payload as object,
+          });
+          refundNotificationMatched = refundNotificationMatched || refundResult.matched;
+        }
+      }
       await tx.paymentWebhook.update({
         where: { id: webhook.id },
         data: {
-          status: requiresRefundReview ? "ignored" : "processed",
+          status: isRefundNotification && !refundNotificationMatched ? "ignored" : "processed",
           processedAt: new Date(),
-          errorMessage: requiresRefundReview ? "Refund notification requires a separately approved refund ledger workflow." : null,
+          errorMessage: isRefundNotification && !refundNotificationMatched
+            ? "Refund notification tidak cocok dengan refund request internal."
+            : null,
         },
       });
     });
@@ -459,6 +495,51 @@ export async function processMidtransNotification(payload: MidtransNotification)
   }
 
   return { duplicate: false, orderId: payload.order_id, transactionStatus: status, successful };
+}
+
+
+export type MidtransRefundResponse = {
+  status_code?: string;
+  status_message?: string;
+  transaction_id?: string;
+  order_id?: string;
+  transaction_status?: string;
+  refund_amount?: string;
+  refund_key?: string;
+  refund_chargeback_id?: string | number;
+};
+
+export async function createMidtransRefund(input: {
+  orderId: string;
+  refundKey: string;
+  amount: string;
+  reason: string;
+}): Promise<MidtransRefundResponse> {
+  const config = getConfig();
+  const response = await fetch(
+    `${statusApiBase(config.environment)}/v2/${encodeURIComponent(input.orderId)}/refund`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: authorization(config.serverKey),
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        refund_key: input.refundKey,
+        amount: Number(input.amount),
+        reason: input.reason,
+      }),
+    },
+  );
+  const body = await response.json().catch(() => ({})) as MidtransRefundResponse;
+  if (!response.ok) {
+    const error = new Error(body.status_message || `Midtrans refund API gagal (${response.status}).`) as Error & { statusCode?: number; response?: unknown };
+    error.statusCode = response.status;
+    error.response = body;
+    throw error;
+  }
+  return body;
 }
 
 export async function getMidtransTransactionStatus(orderId: string) {

@@ -13,6 +13,7 @@ export default [
  
      
     route("pembayaran", "routes/pembayaran.tsx"),
+    route("refunds", "routes/refunds.tsx", { id: "refunds" }),
     route("laporan", "routes/placeholder.tsx", { id: "laporan" }),
     route("pengaturan", "routes/placeholder.tsx", { id: "pengaturan" }),
     route("pengaturan/organisasi", "routes/organization-settings.tsx", { id: "organization-settings" }),

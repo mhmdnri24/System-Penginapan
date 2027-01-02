@@ -86,6 +86,16 @@ enum PaymentStatus {
   refunded
 }
 
+enum RefundRequestStatus {
+  pending_approval
+  rejected
+  submitting
+  pending_confirmation
+  succeeded
+  failed
+  needs_review
+}
+
 enum PaymentMethodType {
   cash
   bank_transfer
@@ -222,6 +232,7 @@ model Organization {
   residents     Resident[]
   rentals       Rental[]
   payments      Payment[]
+  refundRequests RefundRequest[]
   lockAccounts  LockAccount[]
   activityLogs  ActivityLog[]
   notifications NotificationLog[]
@@ -244,6 +255,8 @@ model User {
   memberships  OrganizationMember[]
   resident     Resident?
   activityLogs ActivityLog[]
+  refundsRequested RefundRequest[] @relation("RefundRequestedBy")
+  refundsApproved  RefundRequest[] @relation("RefundApprovedBy")
 
   @@map("users")
 }
@@ -583,6 +596,7 @@ model Invoice {
   penalties           InvoicePenalty[]
   allocations         PaymentAllocation[]
   gatewayTransactions PaymentGatewayTransaction[]
+  refunds             RefundRequest[]
 
   @@unique([rentalId, billingPeriodId])
   @@index([status, dueDate])
@@ -655,6 +669,7 @@ model Payment {
   resident            Resident                    @relation(fields: [residentId], references: [id], onDelete: Restrict)
   allocations         PaymentAllocation[]
   gatewayTransactions PaymentGatewayTransaction[]
+  refunds             RefundRequest[]
 
   @@index([organizationId, status, createdAt])
   @@index([residentId, createdAt])
@@ -665,8 +680,9 @@ model PaymentAllocation {
   id        String   @id @default(uuid()) @db.Uuid
   paymentId String   @db.Uuid
   invoiceId String   @db.Uuid
-  amount    Decimal  @db.Decimal(15, 2)
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  amount         Decimal  @db.Decimal(15, 2)
+  refundedAmount Decimal  @default(0) @db.Decimal(15, 2)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
@@ -702,6 +718,39 @@ model PaymentGatewayTransaction {
   @@unique([provider, externalReference])
   @@index([paymentId, status])
   @@map("payment_gateway_transactions")
+}
+
+model RefundRequest {
+  id               String              @id @default(uuid()) @db.Uuid
+  organizationId   String              @db.Uuid
+  paymentId        String              @db.Uuid
+  invoiceId        String?             @db.Uuid
+  amount           Decimal             @db.Decimal(15, 2)
+  reason           String              @db.VarChar(500)
+  status           RefundRequestStatus @default(pending_approval)
+  idempotencyKey   String              @unique @db.VarChar(120)
+  refundKey        String              @unique @db.VarChar(80)
+  providerRefundId String?
+  providerStatus   String?
+  providerResponse Json?
+  requestedById    String              @db.Uuid
+  approvedById     String?             @db.Uuid
+  approvedAt       DateTime?           @db.Timestamptz(6)
+  bankConfirmedAt  DateTime?           @db.Timestamptz(6)
+  failureReason    String?
+  createdAt        DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  payment      Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  invoice      Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  requestedBy  User         @relation("RefundRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy   User?        @relation("RefundApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status, createdAt])
+  @@index([paymentId, status])
+  @@index([invoiceId, status])
+  @@map("refund_requests")
 }
 
 model PaymentWebhook {
