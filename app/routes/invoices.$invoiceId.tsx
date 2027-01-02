@@ -56,6 +56,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       })),
     },
     canReverse: auth.permissions.includes("invoices.late_fee.reverse"),
+    canReceiveCash: auth.permissions.includes("payments.create"),
   };
 }
 
@@ -83,12 +84,12 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function InvoiceDetailPage({ loaderData }: Route.ComponentProps) {
-  const { invoice, canReverse } = loaderData;
+  const { invoice, canReverse, canReceiveCash } = loaderData;
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
   return (
     <div className="space-y-5">
-      <PageHeader title={invoice.number} description={`Invoice ${invoice.type} · ${invoice.tenant} · ${invoice.property} / ${invoice.room}`} actions={<div className="flex flex-wrap gap-2">{invoice.status !== "paid" && !["draft", "cancelled"].includes(invoice.status) && <Link to={`/tagihan/${invoice.id}/pembayaran-cash`} className="btn-primary inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold">Terima Cash</Link>}<Link to="/tagihan" className="soft rounded-full px-4 py-2 text-sm font-semibold">Kembali ke Tagihan</Link></div>} />
+      <PageHeader title={invoice.number} description={`Invoice ${invoice.type} · ${invoice.tenant} · ${invoice.property} / ${invoice.room}`} actions={<div className="flex flex-wrap gap-2">{canReceiveCash && invoice.status !== "paid" && !["draft", "cancelled"].includes(invoice.status) && <Link to={`/tagihan/${invoice.id}/pembayaran-cash`} className="btn-primary inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold">Terima Cash</Link>}<Link to="/tagihan" className="soft rounded-full px-4 py-2 text-sm font-semibold">Kembali ke Tagihan</Link></div>} />
       {result?.message && <Alert tone={result.ok ? "success" : "danger"} title={result.message} />}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card><p className="text-xs text-stone-500">Total Invoice</p><p className="mt-1 text-xl font-bold">{invoice.total}</p></Card>
