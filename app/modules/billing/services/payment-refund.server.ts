@@ -41,6 +41,14 @@ export async function requestPaymentRefund(input: {
 
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${input.paymentId}::uuid FOR UPDATE`;
+    const raced = await tx.refundRequest.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+    if (raced) {
+      if (raced.organizationId !== input.organizationId || raced.paymentId !== input.paymentId ||
+          cents(raced.amount.toString()) !== amountCents || raced.reason !== reason) {
+        throw new Error("Idempotency-Key sudah digunakan untuk permintaan refund yang berbeda.");
+      }
+      return raced;
+    }
     const payment = await tx.payment.findFirst({
       where: { id: input.paymentId, organizationId: input.organizationId },
       include: { gatewayTransactions: { where: { provider: "midtrans" }, take: 1 } },
@@ -154,7 +162,7 @@ export async function decidePaymentRefund(input: {
         ipAddress: input.ipAddress ?? null, userAgent: input.userAgent ?? null,
       },
     });
-    return { refund: updated, orderId: gateway.externalReference ?? gateway.externalTransactionId };
+    return { refund: updated, orderId: gateway.externalTransactionId };
   }, { isolationLevel: "Serializable" });
 
   try {
@@ -164,12 +172,11 @@ export async function decidePaymentRefund(input: {
       amount: claimed.refund.amount.toString(),
       reason: claimed.refund.reason,
     });
-    if (response.status_code && response.status_code !== "200") {
-      await prisma.refundRequest.update({
+    if (response.status_code !== "200") {
+      return prisma.refundRequest.update({
         where: { id: claimed.refund.id },
-        data: { status: "failed", providerStatus: response.status_code, providerResponse: response as object, failureReason: response.status_message ?? "Midtrans menolak refund." },
+        data: { status: "failed", providerStatus: response.status_code ?? "unknown", providerResponse: response as object, failureReason: response.status_message ?? "Midtrans tidak mengonfirmasi penerimaan refund." },
       });
-      throw new Error(response.status_message ?? "Midtrans menolak refund.");
     }
     return prisma.refundRequest.update({
       where: { id: claimed.refund.id },
