@@ -15,7 +15,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const organizationId = session.get("organizationId");
   if (typeof residentId === "string" && typeof organizationId === "string") {
     const active = await prisma.resident.findFirst({
-      where: { id: residentId, organizationId, status: "active", user: { isActive: true } },
+      where: { id: residentId, organizationId, status: "active", user: { isActive: true }, organization: { status: "active" } },
       select: { id: true },
     });
     if (active) throw redirect("/portal");
@@ -38,9 +38,9 @@ export async function action({ request }: Route.ActionArgs) {
 
   const user = await prisma.user.findUnique({
     where: { email },
-    include: { resident: { select: { id: true, organizationId: true, status: true } } },
+    include: { resident: { select: { id: true, organizationId: true, status: true, organization: { select: { status: true } } } } },
   });
-  if (!user || !user.isActive || !user.resident || user.resident.status !== "active" ||
+  if (!user || !user.isActive || !user.resident || user.resident.status !== "active" || user.resident.organization.status !== "active" ||
       !(await verifyPassword(password, user.password))) {
     return { error: "Email atau password salah, atau akun portal belum aktif." };
   }
