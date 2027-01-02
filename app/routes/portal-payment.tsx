@@ -69,9 +69,9 @@ export default function ResidentPortalPayment({ loaderData }: Route.ComponentPro
   const backLabel = payment.invoices[0]?.id ? "Kembali ke tagihan" : "Kembali ke portal";
   return (
     <main className="min-h-screen bg-slate-50 pb-10">
-      <header className="bg-emerald-800 px-5 pb-6 pt-6 text-white"><div className="mx-auto max-w-lg"><a href={backHref} className="inline-flex min-h-10 items-center text-sm font-medium text-emerald-100">← {backLabel}</a><p className="mt-4 text-xs text-emerald-100">INSTRUKSI PEMBAYARAN</p><h1 className="mt-1 text-xl font-bold">{payment.number}</h1></div></header>
+      <header className="bg-[#3e6e12] px-5 pb-6 pt-6 text-white"><div className="mx-auto max-w-lg"><a href={backHref} className="inline-flex min-h-10 items-center text-sm font-medium text-[#e8f2dc]">← {backLabel}</a><p className="mt-4 text-xs text-[#e8f2dc]">INSTRUKSI PEMBAYARAN</p><h1 className="mt-1 text-xl font-bold">{payment.number}</h1></div></header>
       <section className="mx-auto max-w-lg space-y-4 px-4 pt-5">
-        <div className={`rounded-2xl p-4 ${successful ? "bg-emerald-50 text-emerald-800" : unknown ? "bg-amber-50 text-amber-800" : "border border-slate-200 bg-white text-slate-800"}`}>
+        <div className={`rounded-2xl p-4 ${successful ? "bg-[#f3f8ed] text-[#3e6e12]" : unknown ? "bg-amber-50 text-amber-800" : "border border-slate-200 bg-white text-slate-800"}`}>
           <p className="text-sm font-semibold">{successful ? "Pembayaran berhasil" : unknown ? "Pembayaran sedang diverifikasi" : payment.status === "expired" || payment.status === "failed" ? "Transaksi tidak berhasil" : "Menunggu pembayaran"}</p>
           <p className="mt-1 text-2xl font-bold">{payment.amount}</p>
           <p className="mt-1 text-xs opacity-75">{payment.method} · {payment.number}</p>
@@ -83,7 +83,7 @@ export default function ResidentPortalPayment({ loaderData }: Route.ComponentPro
             <p className="text-sm font-semibold text-slate-700">Nomor Virtual Account</p>
             <p className="mt-3 break-all text-2xl font-bold tracking-wider text-slate-900">{payment.vaNumber}</p>
             <p className="mt-3 text-xs text-slate-500">Transfer tepat sesuai nominal di atas melalui kanal pembayaran {payment.method.replace(" Virtual Account", "")}.</p>
-            <button type="button" onClick={copyVaNumber} className="mt-4 rounded-xl border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-800">{copied ? "Nomor VA tersalin" : "Salin Nomor VA"}</button>
+            <button type="button" onClick={copyVaNumber} className="mt-4 rounded-xl border border-[#4a8216] px-4 py-2 text-sm font-semibold text-[#3e6e12]">{copied ? "Nomor VA tersalin" : "Salin Nomor VA"}</button>
           </div>
         ) : !successful && payment.qrImage ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center">
@@ -99,8 +99,8 @@ export default function ResidentPortalPayment({ loaderData }: Route.ComponentPro
           <div className="mt-3 flex justify-between gap-3"><span className="text-slate-500">Status</span><span className="font-semibold capitalize">{payment.status === "success" ? "Berhasil" : payment.status === "pending" ? "Menunggu" : payment.status}</span></div>
           <div className="mt-3 flex justify-between gap-3"><span className="text-slate-500">Invoice</span><span className="text-right font-medium">{payment.invoices.map((invoice) => invoice.number).join(", ") || "—"}</span></div>
         </div>
-        {!successful && <a href={`/portal/pembayaran/${payment.id}`} className="block rounded-xl border border-emerald-700 py-3 text-center text-sm font-semibold text-emerald-800">Perbarui Status</a>}
-        <a href={backHref} className="block rounded-xl bg-emerald-700 py-3 text-center text-sm font-semibold text-white">{backLabel}</a>
+        {!successful && <a href={`/portal/pembayaran/${payment.id}`} className="block rounded-xl border border-[#4a8216] py-3 text-center text-sm font-semibold text-[#3e6e12]">Perbarui Status</a>}
+        <a href={backHref} className="block rounded-xl bg-[#4a8216] py-3 text-center text-sm font-semibold text-white">{backLabel}</a>
       </section>
     </main>
   );
