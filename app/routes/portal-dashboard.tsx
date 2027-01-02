@@ -33,8 +33,20 @@ export async function loader({ request }: Route.LoaderArgs) {
   });
   const outstanding = invoices.reduce((sum, invoice) =>
     sum + Math.max(0, Number(invoice.totalAmount.toString()) - Number(invoice.paidAmount.toString())), 0);
+  const payments = await prisma.payment.findMany({
+    where: { residentId: resident.id, organizationId: resident.organizationId },
+    include: { allocations: { include: { invoice: { select: { invoiceNumber: true } } } } },
+    orderBy: { createdAt: "desc" },
+    take: 10,
+  });
   return {
     resident,
+    payments: payments.map((payment) => ({
+      id: payment.id, number: payment.paymentNumber, method: payment.method,
+      amount: money(payment.amount.toString()), status: payment.status,
+      createdAt: new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(payment.createdAt),
+      invoices: payment.allocations.map((allocation) => allocation.invoice.invoiceNumber),
+    })),
     invoices: invoices.map((invoice) => ({
       id: invoice.id, number: invoice.invoiceNumber, status: invoice.status,
       dueDate: dateOnly(invoice.dueDate),
@@ -50,7 +62,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export default function ResidentPortalDashboard({ loaderData }: Route.ComponentProps) {
-  const { resident, invoices, summary } = loaderData;
+  const { resident, invoices, payments, summary } = loaderData;
   return (
     <main className="min-h-screen bg-slate-50 pb-10">
       <header className="bg-emerald-800 px-5 pb-8 pt-7 text-white">
@@ -82,6 +94,15 @@ export default function ResidentPortalDashboard({ loaderData }: Route.ComponentP
             </div>
           </Link>
         ))}
+        <div className="pt-3">
+          <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-bold text-slate-900">Riwayat Pembayaran</h2><span className="text-xs text-slate-500">10 transaksi terakhir</span></div>
+          {payments.length === 0 ? <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-500">Belum ada riwayat pembayaran.</p> : payments.map((payment) => (
+            <Link key={payment.id} to={`/portal/pembayaran/${payment.id}`} className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+              <span><span className="block text-sm font-semibold text-slate-800">{payment.number}</span><span className="mt-1 block text-xs text-slate-500">{payment.method.replaceAll("_", " ")} · {payment.createdAt}</span></span>
+              <span className="text-right"><span className="block text-sm font-bold text-slate-800">{payment.amount}</span><span className={`text-[11px] font-semibold ${payment.status === "success" ? "text-emerald-700" : "text-amber-700"}`}>{payment.status === "success" ? "Berhasil" : payment.status === "pending" ? "Menunggu" : payment.status}</span></span>
+            </Link>
+          ))}
+        </div>
       </section>
     </main>
   );
