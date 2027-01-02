@@ -879,7 +879,7 @@ async function lockGateways(
   gatewayIds: string[],
 ) {
   for (const gatewayId of gatewayIds) {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${gatewayId}))`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${gatewayId}))::text AS locked`;
   }
 }
 
