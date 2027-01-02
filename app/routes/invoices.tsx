@@ -58,7 +58,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const baseWhere = { rental: { organizationId: auth.organization.id } };
   const and: Prisma.InvoiceWhereInput[] = [baseWhere];
-  if (status !== "all" && Object.hasOwn(STATUS_LABEL, status)) and.push({ status });
+  if (status !== "all" && Object.hasOwn(STATUS_LABEL, status)) and.push({ status: status as Prisma.InvoiceWhereInput["status"] });
   if (propertyId !== "all") and.push({ rental: { propertyId, organizationId: auth.organization.id } });
   const from = validDate(dateFrom);
   const to = validDate(dateTo);
