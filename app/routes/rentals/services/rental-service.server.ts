@@ -230,6 +230,7 @@ export async function saveRental(actor: RentalActor, rawInput: unknown, rentalId
     prisma.resident.findFirst({ where: { id: input.residentId, organizationId: actor.organizationId, status: "active" } }),
   ]);
   if (!property || !room || !resident) throw new Error("Properti, kamar, atau penghuni tidak aktif atau tidak sesuai organisasi.");
+  if (room.monthlyPrice.lessThanOrEqualTo(0)) throw new Error("Harga bulanan kamar harus diatur lebih dari nol sebelum membuat sewa.");
   if (rentalId) {
     const existing = await prisma.rental.findFirst({ where: { id: rentalId, organizationId: actor.organizationId } });
     if (!existing) throw new Response("Data sewa tidak ditemukan.", { status: 404 });
