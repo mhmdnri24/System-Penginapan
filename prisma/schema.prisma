@@ -559,7 +559,7 @@ model RentalDepositReceipt {
   amount          Decimal          @db.Decimal(15, 2)
   method          PaymentMethodType
   referenceNumber String?          @db.VarChar(120)
-  receivedAt      DateTime         @db.Timestamptz(6)
+  receivedAt      DateTime         @db.Date
   notes           String?          @db.VarChar(500)
   recordedById    String           @db.Uuid
   createdAt       DateTime         @default(now()) @db.Timestamptz(6)
