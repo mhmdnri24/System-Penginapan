@@ -2,7 +2,7 @@ import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } fro
 import { PageHeader } from "../../components/page-header";
 import { Alert, Badge, Button, Card } from "../../components/ui";
 import { requirePermission } from "../../lib/auth.server";
-import { activateRental, getRentalActivity, getRentalById } from "./services/rental-service.server";
+import { activateRental, cancelDraftRental, getRentalActivity, getRentalById } from "./services/rental-service.server";
 import { rentalActor, rentalErrorResponse } from "./rental-helpers";
 
 export async function loader({ request, params }: { request: Request; params: { rentalId?: string } }) {
@@ -14,7 +14,13 @@ export async function loader({ request, params }: { request: Request; params: { 
 export async function action({ request, params }: { request: Request; params: { rentalId?: string } }) {
   const auth = await requirePermission(request, "rentals.update");
   try {
-    const result = await activateRental(rentalActor(request, auth), params.rentalId!);
+    const actor = rentalActor(request, auth);
+    const form = await request.formData();
+    if (form.get("intent") === "cancel") {
+      await cancelDraftRental(actor, params.rentalId!);
+      return redirect(`/reservasi/${params.rentalId}`);
+    }
+    const result = await activateRental(actor, params.rentalId!);
     return redirect(`/reservasi/${params.rentalId}?activated=${encodeURIComponent(result.invoiceNumber)}`);
   } catch (error) { return rentalErrorResponse(error); }
 }
@@ -36,7 +42,7 @@ export default function RentalDetailRoute() {
     </div>
     {rental.status === "draft" && <Card className="flex flex-wrap items-center justify-between gap-4 border border-amber-200 p-5">
       <div><h2 className="font-semibold">Aktifkan kontrak dan terbitkan invoice awal</h2><p className="sub mt-1 text-stone-500">Sistem memeriksa status properti, kamar, penghuni utama, dan kapasitas kamar. Invoice diterbitkan oleh Billing Engine.</p></div>
-      <Form method="post"><Button type="submit" loading={busy}>Aktifkan Sewa</Button></Form>
+      <div className="flex flex-wrap gap-2"><Form method="post"><input type="hidden" name="intent" value="cancel" /><Button type="submit" variant="danger" loading={busy}>Batalkan Draft</Button></Form><Form method="post"><Button type="submit" loading={busy}>Aktifkan Sewa</Button></Form></div>
     </Card>}
     {rental.status === "active" && <Card className="p-5"><h2 className="font-semibold">Sewa aktif</h2><p className="sub mt-1 text-stone-500">Invoice awal telah diproses atau dapat dipastikan ulang dengan aktivasi idempoten.</p><Form method="post" className="mt-3"><Button type="submit" variant="secondary" loading={busy}>Pastikan Invoice Awal</Button></Form></Card>}
     <Card className="p-5"><h2 className="font-semibold">Informasi kontrak</h2><dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
