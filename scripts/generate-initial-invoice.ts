@@ -53,6 +53,12 @@ async function main() {
   }
 
   const invoice = await generateInitialInvoice(TARGET_RENTAL_ID);
+  if (!invoice.periodStart || !invoice.periodEndExclusive) {
+    throw new Error(
+      `Invoice ${invoice.id} tersimpan tetapi tanggal periodenya kosong. Hentikan proses dan periksa record invoice sebelum melanjutkan.`,
+    );
+  }
+
   process.stdout.write(
     JSON.stringify({
       result: "success",
