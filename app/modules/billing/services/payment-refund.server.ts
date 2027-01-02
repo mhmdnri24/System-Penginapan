@@ -166,13 +166,14 @@ export async function decidePaymentRefund(input: {
       reason: claimed.refund.reason,
     });
     if (response.status_code !== "200") {
-      return prisma.refundRequest.update({
-        where: { id: claimed.refund.id },
+      await prisma.refundRequest.updateMany({
+        where: { id: claimed.refund.id, status: "submitting" },
         data: { status: "failed", providerStatus: response.status_code ?? "unknown", providerResponse: response as object, failureReason: response.status_message ?? "Midtrans tidak mengonfirmasi penerimaan refund." },
       });
+      return prisma.refundRequest.findUniqueOrThrow({ where: { id: claimed.refund.id } });
     }
-    return prisma.refundRequest.update({
-      where: { id: claimed.refund.id },
+    await prisma.refundRequest.updateMany({
+      where: { id: claimed.refund.id, status: "submitting" },
       data: {
         status: "pending_confirmation",
         providerStatus: response.transaction_status ?? "refund_requested",
@@ -180,10 +181,11 @@ export async function decidePaymentRefund(input: {
         providerResponse: response as object,
       },
     });
+    return prisma.refundRequest.findUniqueOrThrow({ where: { id: claimed.refund.id } });
   } catch (error) {
     const statusCode = (error as { statusCode?: number })?.statusCode;
-    await prisma.refundRequest.update({
-      where: { id: claimed.refund.id },
+    await prisma.refundRequest.updateMany({
+      where: { id: claimed.refund.id, status: "submitting" },
       data: {
         status: statusCode && statusCode >= 400 && statusCode < 500 ? "failed" : "needs_review",
         failureReason: error instanceof Error ? error.message.slice(0, 500) : "Hasil pengiriman refund tidak diketahui.",
