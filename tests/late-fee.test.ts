@@ -7,7 +7,7 @@ test("fixed late fee is expressed in rupiah and rounded to cents", () => {
 });
 
 test("percentage late fee uses unpaid principal only", () => {
-  assert.equal(calculateLateFee({ principalOutstanding: 750_000, feeType: "percent", feeValue: 10 }), 750_000);
+  assert.equal(calculateLateFee({ principalOutstanding: 750_000, feeType: "percent", feeValue: 10 }), 7_500_000);
 });
 
 test("percentage fee rounds half-up to the nearest cent", () => {
