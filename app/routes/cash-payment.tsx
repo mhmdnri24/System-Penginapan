@@ -12,7 +12,7 @@ function money(value: string | number) {
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const auth = await requirePermission(request, "invoices.view");
+  const auth = await requirePermission(request, "payments.create");
   const invoice = await prisma.invoice.findFirst({
     where: { id: params.invoiceId, rental: { organizationId: auth.organization.id } },
     include: {
@@ -43,7 +43,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       room: invoice.rental.room.name ?? invoice.rental.room.code,
     },
     idempotencyKey: randomUUID(),
-    canReceive: auth.permissions.includes("payments.create"),
   };
 }
 
