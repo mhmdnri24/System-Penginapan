@@ -37,7 +37,7 @@ const rentalInclude = {
     },
   },
   residents: {
-    where: { status: "active" as const },
+    orderBy: [{ isPrimary: "desc" }, { joinedAt: "asc" }],
     include: { resident: { select: { id: true, residentCode: true, fullName: true, phone: true } } },
   },
   _count: { select: { invoices: true } },
@@ -366,10 +366,10 @@ export async function terminateRental(actor: RentalActor, rentalId: string, rawI
     }
 
     const [activeGrants, activeCredentials] = await Promise.all([
-      tx.accessGrant.count({ where: { rentalId, status: "active" } }),
+      tx.accessGrant.count({ where: { rentalId, status: { in: ["active", "pending"] } } }),
       tx.lockCredential.count({
         where: {
-          status: "active",
+          status: { in: ["active", "pending"] },
           accessGrant: { rentalId },
           lockDevice: { account: { organizationId: actor.organizationId } },
         },
