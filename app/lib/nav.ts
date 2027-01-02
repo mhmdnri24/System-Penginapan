@@ -83,13 +83,6 @@ export const navItems: NavItem[] = [
     permission: "deposits.view",
     icon: "M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6",
   },
-  {
-    to: "/refunds",
-    label: "Refund",
-    permission: "payments.view",
-    icon: "M3 7v5h5M21 17v-5h-5M5.6 9a7 7 0 0111.6-2L21 12M3 12l3.8 5a7 7 0 0011.6-2",
-  },
-
   // Fasilitas dan otomasi
   {
     to: "/utilitas",
