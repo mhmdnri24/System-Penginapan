@@ -1112,12 +1112,17 @@ model BillingRun {
   errorSummary   Json?
   startedAt      DateTime         @default(now()) @db.Timestamptz(6)
   completedAt    DateTime?        @db.Timestamptz(6)
+  leaseOwner     String?          @db.VarChar(160)
+  leaseToken     String?          @db.Uuid
+  leaseExpiresAt DateTime?        @db.Timestamptz(6)
+  heartbeatAt    DateTime?        @db.Timestamptz(6)
   createdAt      DateTime         @default(now()) @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   property     Property     @relation(fields: [propertyId], references: [id], onDelete: Restrict)
 
   @@index([propertyId, billingDate, status])
+  @@index([status, leaseExpiresAt])
   @@map("billing_runs")
 }
 
