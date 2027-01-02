@@ -17,6 +17,7 @@ import {
   calculateRecurringRentCharge,
 } from "./billing-pricing.server";
 import { snapshotRentalBillingProfile } from "./billing-config.server";
+import { BILLING_RUN_LEASE_DURATION_MS } from "./billing-run-lease";
 
 function periodLabels(start: Date) {
   return { periodMonth: start.getUTCMonth() + 1, periodYear: start.getUTCFullYear() };
@@ -309,8 +310,6 @@ export async function generateRecurringInvoice(rentalId: string, billingDate: st
   });
 }
 
-const BILLING_RUN_LEASE_MS = 5 * 60 * 1000;
-
 class BillingRunLeaseLostError extends Error {
   constructor() {
     super("BillingRun lease sudah tidak dimiliki worker ini; proses dihentikan.");
@@ -349,7 +348,7 @@ export async function runPropertyBilling(propertyId: string, billingDate: string
   const now = new Date();
   const leaseToken = randomUUID();
   const leaseOwner = `${process.env.HOSTNAME ?? "billing-worker"}:${process.pid}`;
-  const leaseExpiresAt = new Date(now.getTime() + BILLING_RUN_LEASE_MS);
+  const leaseExpiresAt = new Date(now.getTime() + BILLING_RUN_LEASE_DURATION_MS);
 
   // updateMany is a single conditional UPDATE in PostgreSQL. Concurrent workers
   // race on the same row; only one can change it while the lease is valid.
@@ -391,7 +390,7 @@ export async function runPropertyBilling(propertyId: string, billingDate: string
       },
       data: {
         heartbeatAt,
-        leaseExpiresAt: new Date(heartbeatAt.getTime() + BILLING_RUN_LEASE_MS),
+        leaseExpiresAt: new Date(heartbeatAt.getTime() + BILLING_RUN_LEASE_DURATION_MS),
       },
     });
     if (renewed.count !== 1) throw new BillingRunLeaseLostError();
@@ -411,8 +410,9 @@ export async function runPropertyBilling(propertyId: string, billingDate: string
   let skippedCount = 0;
   const errors: Array<{ rentalId: string; message: string }> = [];
   for (const rental of rentals) {
+    // A heartbeat failure is fatal; do not continue without a valid lease.
+    await heartbeat();
     try {
-      await heartbeat();
       const invoice = await generateRecurringInvoice(rental.id, date, issueDate);
       if (invoice.invoiceType === "recurring" || invoice.invoiceType === "final") generatedCount += 1;
       else skippedCount += 1;
