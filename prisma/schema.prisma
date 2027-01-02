@@ -101,7 +101,6 @@ enum DepositSettlementStatus {
   approved
   rejected
   paid
-  cancelled
 }
 
 enum PaymentMethodType {
@@ -575,6 +574,7 @@ model RentalDepositReceipt {
 
   @@index([organizationId, receivedAt])
   @@index([rentalId, receivedAt])
+  @@unique([organizationId, method, referenceNumber], map: "rental_deposit_receipts_org_method_reference_key")
   @@map("rental_deposit_receipts")
 }
 
