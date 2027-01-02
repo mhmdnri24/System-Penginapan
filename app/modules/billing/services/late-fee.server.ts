@@ -13,7 +13,7 @@ const money = (value: number) => (value / 100).toFixed(2);
 export function calculateLateFee(input: { principalOutstanding: number; feeType: FeeType; feeValue: number }): number {
   if (!Number.isFinite(input.principalOutstanding) || input.principalOutstanding <= 0 || !Number.isFinite(input.feeValue) || input.feeValue <= 0) return 0;
   if (input.feeType === "fixed") return Math.round(input.feeValue * 100);
-  if (input.feeType === "percent") return Math.round(input.principalOutstanding * input.feeValue);
+  if (input.feeType === "percent") return Math.round(input.principalOutstanding * input.feeValue * 100);
   throw new Error("Jenis denda tidak didukung.");
 }
 
