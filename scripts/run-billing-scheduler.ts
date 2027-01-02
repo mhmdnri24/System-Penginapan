@@ -8,7 +8,6 @@ async function main() {
     select: {
       id: true,
       code: true,
-      name: true,
       settings: {
         select: {
           timezone: true,
@@ -26,11 +25,11 @@ async function main() {
 
   for (const property of properties) {
     const timezone = property.settings?.timezone ?? "Asia/Jakarta";
-    const runDate = todayInTimezone(timezone);
     const anchorDay = property.settings?.billingAnchorDay ?? 28;
     const offsetDays = property.settings?.invoiceGenerationOffsetDays ?? 3;
 
     try {
+      const runDate = todayInTimezone(timezone);
       if (!scheduledBillingAnchor(runDate, anchorDay, offsetDays)) continue;
 
       dueCount += 1;
