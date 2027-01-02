@@ -44,12 +44,14 @@ export async function action({ request }: Route.ActionArgs) {
       });
     } else if (intent === "submit") {
       const auth = await requirePermission(request, "deposits.manage");
-      const amount = String(form.get("deductionAmount") ?? "").trim();
-      const deductions = amount ? [{
-        category: String(form.get("deductionCategory") ?? "other"),
-        description: String(form.get("deductionDescription") ?? ""),
+      const amounts = form.getAll("deductionAmount").map((value) => String(value).trim());
+      const categories = form.getAll("deductionCategory").map((value) => String(value));
+      const descriptions = form.getAll("deductionDescription").map((value) => String(value));
+      const deductions = amounts.flatMap((amount, index) => amount ? [{
+        category: categories[index] ?? "other",
+        description: descriptions[index] ?? "",
         amount,
-      }] : [];
+      }] : []);
       await submitRentalDepositSettlement({
         organizationId: auth.organization.id, rentalId: String(form.get("rentalId") ?? ""),
         requestedById: auth.user.id, deductions, notes: String(form.get("notes") ?? ""), ipAddress, userAgent,
@@ -120,9 +122,11 @@ export default function DepositSettlementPage({ loaderData }: Route.ComponentPro
               <Form method="post" className="mt-3 grid gap-3 sm:grid-cols-2">
                 <input type="hidden" name="intent" value="submit"/><input type="hidden" name="rentalId" value={rental.id}/>
                 <p className="text-sm sm:col-span-2">Deposit diterima: <strong>{money(rental.receivedAmount)}</strong>. Masukkan potongan yang telah diperiksa. Kosongkan nominal jika tidak ada potongan.</p>
-                <label className="text-xs text-stone-600">Kategori potongan<input name="deductionCategory" maxLength={60} placeholder="Kerusakan / tagihan" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
-                <label className="text-xs text-stone-600">Nominal potongan<input name="deductionAmount" type="number" min="0.01" step="0.01" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
-                <label className="text-xs text-stone-600 sm:col-span-2">Uraian potongan<input name="deductionDescription" maxLength={500} placeholder="Alasan dan rincian potongan" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                {[1, 2, 3].map((row) => <div key={row} className="grid gap-2 rounded-xl bg-stone-50 p-3 sm:col-span-2 sm:grid-cols-3">
+                  <label className="text-xs text-stone-600">Kategori potongan {row}<input name="deductionCategory" maxLength={60} placeholder="Kerusakan / tagihan" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                  <label className="text-xs text-stone-600">Nominal potongan<input name="deductionAmount" type="number" min="0.01" step="0.01" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                  <label className="text-xs text-stone-600">Uraian potongan<input name="deductionDescription" maxLength={500} placeholder="Alasan dan rincian potongan" className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
+                </div>)}
                 <label className="text-xs text-stone-600 sm:col-span-2">Catatan pengajuan<input name="notes" maxLength={500} className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"/></label>
                 <div className="sm:col-span-2"><Button type="submit">Kirim untuk persetujuan</Button></div>
               </Form>
