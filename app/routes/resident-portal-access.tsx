@@ -38,6 +38,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   });
   if (!resident) throw new Response("Penghuni tidak ditemukan.", { status: 404 });
   if (!resident.email) return { error: "Email penghuni wajib diisi sebelum akses portal dibuat." };
+  if (resident.userId) {
+    const linkedAccount = await prisma.user.findUnique({ where: { id: resident.userId }, include: { _count: { select: { memberships: true } } } });
+    if (linkedAccount && linkedAccount._count.memberships > 0) {
+      return { error: "Akun ini juga memiliki akses staf/admin. Gunakan email terpisah untuk akun portal penghuni." };
+    }
+  }
 
   const email = resident.email.trim().toLowerCase();
   const passwordHash = await hashPassword(password);
