@@ -5,6 +5,7 @@ export async function applyMidtransRefundNotification(tx: Prisma.TransactionClie
   refundKey: string;
   refundAmount?: string;
   bankConfirmedAt?: string;
+  providerRefundId?: string;
   payload: object;
 }) {
   const refund = await tx.refundRequest.findUnique({ where: { refundKey: input.refundKey } });
@@ -16,7 +17,7 @@ export async function applyMidtransRefundNotification(tx: Prisma.TransactionClie
     if (refund.status === "submitting") {
       await tx.refundRequest.update({
         where: { id: refund.id },
-        data: { status: "pending_confirmation", providerResponse: input.payload },
+        data: { status: "pending_confirmation", providerResponse: input.payload, providerRefundId: input.providerRefundId },
       });
     }
     return { matched: true, confirmed: false };
@@ -32,6 +33,7 @@ export async function applyMidtransRefundNotification(tx: Prisma.TransactionClie
     data: {
       status: "succeeded",
       bankConfirmedAt: confirmedAt,
+      providerRefundId: input.providerRefundId,
       providerResponse: input.payload,
       failureReason: null,
     },
