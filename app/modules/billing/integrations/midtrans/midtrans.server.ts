@@ -51,6 +51,15 @@ function toMinorAmount(value: number | string) {
   return BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
 }
 
+function parseMidtransExpiry(value?: string) {
+  if (!value) return undefined;
+  const normalized = value.includes("T") || /[+-]\\d{2}:?\\d{2}$/.test(value)
+    ? value
+    : `${value.replace(" ", "T")}+07:00`;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
 function paymentOrderId() {
   const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   return `PAY-${date}-${randomUUID().slice(0, 12).toUpperCase()}`;
@@ -481,7 +490,7 @@ export async function createMidtransCorePayment(input: {
       data: {
         externalTransactionId: result.transaction_id,
         status: result.transaction_status,
-        expiresAt: result.expiry_time ? new Date(result.expiry_time) : undefined,
+        expiresAt: parseMidtransExpiry(result.expiry_time),
         rawResponse: details,
       },
     });
@@ -868,7 +877,38 @@ export async function reconcilePendingMidtransTransactions(options?: {
   for (const transaction of pending) {
     if (!transaction.externalReference) continue;
     try {
-      const status = await getMidtransTransactionStatus(transaction.externalReference) as MidtransNotification;
+      const status = await getMidtransTransactionStatus(transaction.externalReference) as MidtransNotification & MidtransCoreChargeResponse & {
+        payment_type?: string;
+      };
+      const gateway = await prisma.paymentGatewayTransaction.findFirst({
+        where: { provider: PROVIDER, externalReference: transaction.externalReference },
+        select: { id: true, rawResponse: true },
+      });
+      if (gateway) {
+        const current = corePaymentDetails(gateway.rawResponse);
+        const va = status.va_numbers?.[0];
+        const qrAction = status.actions?.find((entry) => entry.name === "generate-qr-code-v2") ??
+          status.actions?.find((entry) => entry.name === "generate-qr-code");
+        const qrCodeUrl = qrAction?.url ??
+          (status.payment_type === "qris" && status.transaction_id
+            ? `${statusApiBase(getConfig().environment)}/v2/qris/${encodeURIComponent(status.transaction_id)}/qr-code`
+            : current.qrCodeUrl);
+        if (!current.vaNumber && !current.qrCodeUrl && (va?.va_number || qrCodeUrl)) {
+          await prisma.paymentGatewayTransaction.update({
+            where: { id: gateway.id },
+            data: {
+              rawResponse: {
+                paymentType: status.payment_type ?? current.paymentType,
+                bank: va?.bank ?? current.bank,
+                vaNumber: va?.va_number ?? current.vaNumber,
+                qrCodeUrl: qrCodeUrl ?? current.qrCodeUrl,
+                expiryTime: status.expiry_time ?? current.expiryTime,
+              },
+              expiresAt: parseMidtransExpiry(status.expiry_time),
+            },
+          });
+        }
+      }
       await processMidtransNotification(status);
       results.push({ orderId: transaction.externalReference, result: "processed" });
     } catch (error) {
