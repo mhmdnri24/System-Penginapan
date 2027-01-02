@@ -1,4 +1,4 @@
-import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+import { Form, Link, redirect, useActionData, useLoaderData, useNavigation, useSearchParams } from "react-router";
 import { PageHeader } from "../../components/page-header";
 import { Alert, Badge, Button, Card } from "../../components/ui";
 import { requirePermission } from "../../lib/auth.server";
@@ -29,7 +29,8 @@ export default function RentalDetailRoute() {
   const { rental, activity } = useLoaderData<typeof loader>();
   const result = useActionData<{ message?: string }>();
   const busy = useNavigation().state !== "idle";
-  const activated = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("activated");
+  const [searchParams] = useSearchParams();
+  const activated = searchParams.get("activated");
   return <div className="space-y-6">
     <PageHeader title={rental.rentalCode} description={`${rental.propertyName} · ${rental.roomCode} · ${rental.resident?.fullName ?? "Penghuni belum ditentukan"}`}
       actions={<><Link to="/reservasi" className="soft rounded-full px-4 py-2 text-sm font-semibold">Kembali</Link>{rental.status === "draft" && <Link to={`/reservasi/${rental.id}/edit`}><Button variant="secondary">Edit Draft</Button></Link>}</>} />
