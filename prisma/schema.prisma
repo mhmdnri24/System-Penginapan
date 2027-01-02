@@ -1122,6 +1122,7 @@ model BillingRun {
   property     Property     @relation(fields: [propertyId], references: [id], onDelete: Restrict)
 
   @@index([propertyId, billingDate, status])
+  @@index([status, leaseExpiresAt])
   @@map("billing_runs")
 }
 
