@@ -9,7 +9,8 @@ export function terminationBillingPeriodStart(
   effectiveDate: string | Date,
   billingAnchorDay: number,
 ) {
-  const priorAnchor = nextAnchorAfter(addDays(effectiveDate, -32), billingAnchorDay);
+  const nextAnchor = nextAnchorAfter(addDays(effectiveDate, -1), billingAnchorDay);
+  const priorAnchor = nextAnchorAfter(addDays(nextAnchor, -32), billingAnchorDay);
   const rentalStart = parseDateOnly(rentalStartDate);
   return formatDateOnly(rentalStart > priorAnchor ? rentalStart : priorAnchor);
 }
