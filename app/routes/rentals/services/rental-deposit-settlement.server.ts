@@ -3,7 +3,7 @@ import type { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../../lib/db.server";
 import { calculateDepositSettlement, fromDepositCents, toDepositCents } from "./rental-deposit-settlement-calculation";
 
-const METHODS = ["cash", "bank_transfer", "virtual_account", "ewallet", "qris", "other", "midtrans"] as const;
+const METHODS = ["cash", "bank_transfer", "virtual_account", "ewallet", "qris", "other"] as const;
 type DepositMethod = typeof METHODS[number];
 
 function assertMethod(value: string): asserts value is DepositMethod {
@@ -32,7 +32,7 @@ export async function listRentalDepositSettlements(organizationId: string) {
       property: { select: { name: true } },
       room: { select: { code: true, name: true } },
       residents: { where: { isPrimary: true }, include: { resident: { select: { fullName: true } } } },
-      depositReceipts: { orderBy: { receivedAt: "desc" } },
+      depositReceipts: { orderBy: { receivedAt: "desc" }, include: { recordedBy: { select: { name: true } } } },
       depositSettlement: {
         include: {
           deductions: { orderBy: { createdAt: "asc" } },
@@ -45,6 +45,16 @@ export async function listRentalDepositSettlements(organizationId: string) {
     orderBy: { updatedAt: "desc" },
     take: 100,
   });
+  const settlementIds = rentals.flatMap((rental) => rental.depositSettlement ? [rental.depositSettlement.id] : []);
+  const history = settlementIds.length ? await prisma.activityLog.findMany({
+    where: { organizationId, entityType: "RentalDepositSettlement", entityId: { in: settlementIds } },
+    include: { user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 300,
+  }) : [];
+  const historyBySettlement = new Map<string, typeof history>();
+  for (const event of history) {
+    if (!event.entityId) continue;
+    historyBySettlement.set(event.entityId, [...(historyBySettlement.get(event.entityId) ?? []), event]);
+  }
   return rentals.map((rental) => ({
     id: rental.id, idempotencyKey: randomUUID(), code: rental.rentalCode, status: rental.status,
     property: rental.property.name, room: rental.room.name ?? rental.room.code,
@@ -53,7 +63,7 @@ export async function listRentalDepositSettlements(organizationId: string) {
     receipts: rental.depositReceipts.map((receipt) => ({
       id: receipt.id, number: receipt.receiptNumber, amount: receipt.amount.toString(),
       method: receipt.method, reference: receipt.referenceNumber, notes: receipt.notes,
-      receivedAt: receipt.receivedAt.toISOString(), recordedBy: receipt.recordedById,
+      receivedAt: receipt.receivedAt.toISOString(), recordedBy: receipt.recordedBy.name,
     })),
     receivedAmount: fromDepositCents(rental.depositReceipts.reduce((sum, receipt) => sum + amountCents(receipt.amount), 0n)),
     settlement: rental.depositSettlement ? {
@@ -70,6 +80,7 @@ export async function listRentalDepositSettlements(organizationId: string) {
       payoutMethod: rental.depositSettlement.payoutMethod,
       payoutReference: rental.depositSettlement.payoutReference,
       deductions: rental.depositSettlement.deductions.map((d) => ({ category: d.category, description: d.description, amount: d.amount.toString() })),
+      history: (historyBySettlement.get(rental.depositSettlement.id) ?? []).map((event) => ({ action: event.action, description: event.description, user: event.user?.name ?? "Sistem", createdAt: event.createdAt.toISOString() })),
     } : null,
   }));
 }
