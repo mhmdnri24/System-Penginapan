@@ -474,10 +474,10 @@ export async function runPropertyBilling(propertyId: string, billingDate: string
     const completed = await prisma.billingRun.findUnique({ where: { id: run.id } });
     if (!completed) throw new Error("BillingRun tidak ditemukan setelah proses selesai.");
     return completed;
-  }
   } finally {
     clearInterval(heartbeatTimer);
   }
+}
 
 
 /** Run the scheduled job H-N days before the next billing anchor. */
