@@ -61,7 +61,7 @@ export function RentalForm({ options, value, busy, cancelTo }: Props) {
         {selectedRoom && roomAvailability && (
           <div className={`rounded-xl border p-3 text-sm ${roomAvailability.available ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-800"}`}>
             <p className="font-semibold">{roomAvailability.available ? "Kapasitas tersedia" : "Kapasitas kamar penuh"}</p>
-            <p className="mt-1">Terisi {roomAvailability.occupiedResidents} dari {roomAvailability.capacity} tempat tidur; tersisa {roomAvailability.remainingCapacity}.</p>
+            <p className="mt-1">Okupansi puncak {roomAvailability.occupiedResidents} dari {roomAvailability.capacity} tempat tidur; tersisa {roomAvailability.remainingCapacity}.</p>
           </div>
         )}
         {invalidDateRange && <Alert tone="danger" title="Tanggal akhir harus setelah tanggal mulai." />}
