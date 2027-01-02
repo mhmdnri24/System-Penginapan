@@ -19,7 +19,7 @@ const nonNegativeDecimalString = z
 const nonNegativeMoneyDecimalString = z
   .union([z.string(), z.number()])
   .transform((value) => String(value).trim())
-  .refine((value) => /^\\d+(\\.\\d{1,2})?$/.test(value), "Nilai denda maksimal 2 angka desimal.")
+  .refine((value) => /^\d+(\.\d{1,2})?$/.test(value), "Nilai denda maksimal 2 angka desimal.")
   .refine((value) => Number(value) >= 0, "Nilai tidak boleh negatif.");
 
 const validTimezone = z.string().trim().min(1).max(64).refine((value) => {
