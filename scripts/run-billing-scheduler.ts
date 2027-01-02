@@ -22,6 +22,7 @@ async function main() {
   let dueCount = 0;
   let completedCount = 0;
   let failedCount = 0;
+  let busyCount = 0;
 
   for (const property of properties) {
     const timezone = property.settings?.timezone ?? "Asia/Jakarta";
@@ -38,6 +39,9 @@ async function main() {
       if (result.status === "completed" || result.status === "completed_with_errors") {
         completedCount += 1;
         failedCount += result.failedCount;
+      } else if (result.status === "running") {
+        // Another worker owns a non-expired lease for this property/date.
+        busyCount += 1;
       } else {
         failedCount += Math.max(1, result.failedCount);
       }
@@ -48,6 +52,8 @@ async function main() {
           runDate,
           billingRunId: result.id,
           status: result.status,
+          leaseOwner: result.leaseOwner,
+          leaseExpiresAt: result.leaseExpiresAt,
           generatedCount: result.generatedCount,
           skippedCount: result.skippedCount,
           failedCount: result.failedCount,
@@ -67,7 +73,7 @@ async function main() {
   }
 
   process.stdout.write(
-    JSON.stringify({ scannedProperties: properties.length, dueCount, completedCount, failedCount }) + "\n",
+    JSON.stringify({ scannedProperties: properties.length, dueCount, completedCount, busyCount, failedCount }) + "\n",
   );
   if (failedCount > 0) process.exitCode = 1;
 }
