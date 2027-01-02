@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Form, Link } from "react-router";
 import { Alert, Button, Field, Input, Select } from "../../../components/ui";
 import { Section } from "../../properties/components/property-form";
@@ -22,15 +23,15 @@ export function RentalForm({ options, value, busy, cancelTo }: Props) {
       <Section title="Informasi sewa" description="Tentukan properti, kamar, dan periode kontrak.">
         <Field label="Kode sewa" required><Input name="rentalCode" defaultValue={value?.rentalCode ?? ""} placeholder="RNT-2027-001" required /></Field>
         <Field label="Properti" required>
-          <Select name="propertyId" defaultValue={value?.propertyId ?? ""} required>
+          <Select name="propertyId" value={propertyId} onChange={(event) => { setPropertyId(event.target.value); setRoomId(""); }} required>
             <option value="">Pilih properti</option>
             {options.properties.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
           </Select>
         </Field>
         <Field label="Kamar" required>
-          <Select name="roomId" defaultValue={value?.roomId ?? ""} required>
+          <Select name="roomId" value={roomId} onChange={(event) => setRoomId(event.target.value)} disabled={!propertyId || !availableRooms.length} required>
             <option value="">Pilih kamar</option>
-            {options.rooms.map((r) => <option key={r.id} value={r.id}>{r.propertyName} · {r.buildingName} · {r.code} ({r.roomTypeName})</option>)}
+            {availableRooms.map((r) => <option key={r.id} value={r.id}>{r.propertyName} · {r.buildingName} · {r.code} ({r.roomTypeName})</option>)}
           </Select>
         </Field>
         <Field label="Penghuni utama" required>
