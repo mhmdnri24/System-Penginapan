@@ -997,6 +997,22 @@ export async function issueResidentPin(
   try {
     const result = await prisma.$transaction(
       async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "rentals" WHERE "id" = ${rentalResident.rental.id}::uuid FOR UPDATE`;
+        const currentRentalResident = await tx.rentalResident.findFirst({
+          where: {
+            id: rentalResident.id,
+            status: "active",
+            leftAt: null,
+            rental: { organizationId: actor.organizationId, status: "active" },
+          },
+          select: { id: true },
+        });
+        if (!currentRentalResident) {
+          throw new SmartLockDomainError(
+            "Kontrak atau keanggotaan penghuni sudah berubah. Muat ulang sebelum menerbitkan PIN.",
+            409,
+          );
+        }
         await lockGateways(tx, gatewayIds);
         const grant = await tx.accessGrant.create({
           data: {
