@@ -94,8 +94,7 @@ export async function recordRentalDepositReceipt(input: {
 }) {
   const cents = toDepositCents(input.amount);
   if (cents <= 0n) throw new Error("Nominal deposit harus lebih besar dari nol.");
-  const method = input.method;
-  assertMethod(method);
+  const method = assertMethod(input.method);
   if (!input.idempotencyKey || input.idempotencyKey.length > 120) throw new Error("Kunci idempotensi tidak valid.");
   if (input.referenceNumber && input.referenceNumber.length > 120) throw new Error("Nomor referensi maksimal 120 karakter.");
   if (method !== "cash" && method !== "other" && !input.referenceNumber?.trim()) {
@@ -241,9 +240,8 @@ export async function completeRentalDepositSettlement(input: {
   organizationId: string; settlementId: string; paidById: string;
   method?: string; reference?: string; ipAddress?: string | null; userAgent?: string | null;
 }) {
-  const method = input.method;
-  if (method) assertMethod(method);
-  const payoutMethod: DepositMethod | null = method ? assertMethod(method) : null;
+  const method = input.method ? assertMethod(input.method) : undefined;
+  const payoutMethod: DepositMethod | null = method ?? null;
   if (input.reference && input.reference.length > 120) throw new Error("Referensi pembayaran maksimal 120 karakter.");
   return prisma.$transaction(async (tx) => {
     const found = await tx.rentalDepositSettlement.findFirst({ where: { id: input.settlementId, organizationId: input.organizationId }, select: { rentalId: true } });
