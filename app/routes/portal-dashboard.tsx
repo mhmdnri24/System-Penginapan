@@ -65,16 +65,16 @@ export default function ResidentPortalDashboard({ loaderData }: Route.ComponentP
   const { resident, invoices, payments, summary } = loaderData;
   return (
     <main className="min-h-screen bg-slate-50 pb-10">
-      <header className="bg-emerald-800 px-5 pb-8 pt-7 text-white">
+      <header className="bg-[#3e6e12] px-5 pb-8 pt-7 text-white">
         <div className="mx-auto max-w-lg">
           <div className="flex items-center justify-between">
-            <div><p className="text-xs text-emerald-100">PORTAL PENGHUNI</p><p className="mt-1 text-lg font-bold">Halo, {resident.fullName}</p></div>
+            <div><p className="text-xs text-[#e8f2dc]">PORTAL PENGHUNI</p><p className="mt-1 text-lg font-bold">Halo, {resident.fullName}</p></div>
             <div className="flex items-center gap-2"><Link to="/portal/akun" className="rounded-full border border-white/30 px-3 py-2 text-xs font-semibold">Akun</Link><form action="/portal/logout" method="post"><button className="rounded-full border border-white/30 px-3 py-2 text-xs font-semibold">Keluar</button></form></div>
           </div>
           <div className="mt-6 rounded-2xl bg-white/10 p-4">
-            <p className="text-sm text-emerald-100">Total sisa tagihan</p>
+            <p className="text-sm text-[#e8f2dc]">Total sisa tagihan</p>
             <p className="mt-1 text-3xl font-bold">{summary.outstanding}</p>
-            <p className="mt-2 text-xs text-emerald-100">{summary.openCount} tagihan belum lunas</p>
+            <p className="mt-2 text-xs text-[#e8f2dc]">{summary.openCount} tagihan belum lunas</p>
           </div>
         </div>
       </header>
@@ -86,11 +86,11 @@ export default function ResidentPortalDashboard({ loaderData }: Route.ComponentP
           <Link key={invoice.id} to={`/portal/tagihan/${invoice.id}`} className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm active:scale-[0.99]">
             <div className="flex items-start justify-between gap-3">
               <div><p className="text-sm font-bold text-slate-900">{invoice.number}</p><p className="mt-1 text-xs text-slate-500">{invoice.property} · {invoice.room}</p></div>
-              <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${invoice.status === "paid" ? "bg-emerald-50 text-emerald-700" : invoice.status === "overdue" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>{invoice.status === "paid" ? "Lunas" : invoice.status === "overdue" ? "Terlambat" : invoice.status === "partial" ? "Sebagian" : "Belum lunas"}</span>
+              <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${invoice.status === "paid" ? "bg-[#f3f8ed] text-[#4a8216]" : invoice.status === "overdue" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>{invoice.status === "paid" ? "Lunas" : invoice.status === "overdue" ? "Terlambat" : invoice.status === "partial" ? "Sebagian" : "Belum lunas"}</span>
             </div>
             <div className="mt-4 flex items-end justify-between border-t border-slate-100 pt-3">
               <div><p className="text-[11px] text-slate-500">Jatuh tempo {invoice.dueDate}</p><p className="mt-1 text-xs text-slate-500">Total {invoice.total}</p></div>
-              <div className="text-right"><p className="text-[11px] text-slate-500">Sisa</p><p className="text-lg font-bold text-emerald-800">{invoice.balanceLabel}</p></div>
+              <div className="text-right"><p className="text-[11px] text-slate-500">Sisa</p><p className="text-lg font-bold text-[#3e6e12]">{invoice.balanceLabel}</p></div>
             </div>
           </Link>
         ))}
@@ -99,7 +99,7 @@ export default function ResidentPortalDashboard({ loaderData }: Route.ComponentP
           {payments.length === 0 ? <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-500">Belum ada riwayat pembayaran.</p> : payments.map((payment) => (
             <Link key={payment.id} to={`/portal/pembayaran/${payment.id}`} className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
               <span><span className="block text-sm font-semibold text-slate-800">{payment.number}</span><span className="mt-1 block text-xs text-slate-500">{payment.method.replaceAll("_", " ")} · {payment.createdAt}</span></span>
-              <span className="text-right"><span className="block text-sm font-bold text-slate-800">{payment.amount}</span><span className={`text-[11px] font-semibold ${payment.status === "success" ? "text-emerald-700" : "text-amber-700"}`}>{payment.status === "success" ? "Berhasil" : payment.status === "pending" ? "Menunggu" : payment.status}</span></span>
+              <span className="text-right"><span className="block text-sm font-bold text-slate-800">{payment.amount}</span><span className={`text-[11px] font-semibold ${payment.status === "success" ? "text-[#4a8216]" : "text-amber-700"}`}>{payment.status === "success" ? "Berhasil" : payment.status === "pending" ? "Menunggu" : payment.status}</span></span>
             </Link>
           ))}
         </div>
