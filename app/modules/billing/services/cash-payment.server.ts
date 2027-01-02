@@ -23,7 +23,7 @@ export async function recordCashPayment(input: {
     include: { allocations: { select: { invoiceId: true } } },
   });
   if (existing) {
-    if (existing.organizationId !== input.organizationId ||
+    if (existing.organizationId !== input.organizationId || existing.method !== "cash" ||
         !existing.allocations.some((allocation) => allocation.invoiceId === input.invoiceId)) {
       throw new Error("Kunci transaksi sudah digunakan untuk pembayaran lain.");
     }
