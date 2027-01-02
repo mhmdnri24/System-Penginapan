@@ -3,8 +3,8 @@
 @theme {
   --font-sans: "Urbanist", system-ui, sans-serif;
   --color-brand: var(--accent);
-  --color-sage: #6ac9ad;
-  --color-mint: #c9f3e8;
+  --color-sage: #75a94a;
+  --color-mint: #e8f2dc;
   --color-cream: #fff6e5;
   --color-peach: #ffeadb;
   --color-blush: #f3e8ff;
@@ -29,7 +29,7 @@
     min-height: 100vh;
     color: var(--dashboard-ink);
     background:
-      radial-gradient(ellipse at 94% 0%, rgb(190 245 229 / .42), transparent 27rem),
+      radial-gradient(ellipse at 94% 0%, rgb(232 242 220 / .42), transparent 27rem),
       radial-gradient(ellipse at 0% 58%, rgb(219 232 255 / .38), transparent 32rem),
       #f4f7fc;
     font-family: "Urbanist", system-ui, sans-serif;
@@ -109,7 +109,7 @@
 .kpi-purple { --kpi-color: #8b5cf6; --kpi-tint: #eee4ff; }
 .report-tile { position: relative; overflow: hidden; min-height: 154px; border: 1px solid var(--tile-border); border-radius: 1.5rem; padding: 1.35rem; background: var(--tile-bg); }
 .report-tile::after { content: ""; position: absolute; width: 130px; height: 58px; right: -18px; bottom: -27px; border-radius: 50%; background: var(--tile-wave); opacity: .8; }
-.report-teal { --tile-border: #d8f3ed; --tile-bg: linear-gradient(135deg,#fff,#f2fffb); --tile-wave: #c9f5e9; --tile-color: #0dba91; --tile-icon-bg: #c8f7eb; }
+.report-teal { --tile-border: #dce9cf; --tile-bg: linear-gradient(135deg,#fff,#f5f9f0); --tile-wave: #e8f2dc; --tile-color: #4a8216; --tile-icon-bg: #e8f2dc; }
 .report-sky { --tile-border: #dceaff; --tile-bg: linear-gradient(135deg,#fff,#f3f7ff); --tile-wave: #d5e6ff; --tile-color: #2678e8; --tile-icon-bg: #d8eaff; }
 .report-violet { --tile-border: #eadfff; --tile-bg: linear-gradient(135deg,#fff,#faf6ff); --tile-wave: #eadcff; --tile-color: #8b5cf6; --tile-icon-bg: #edddff; }
 .report-amber { --tile-border: #f7e8d5; --tile-bg: linear-gradient(135deg,#fff,#fff8f0); --tile-wave: #ffead3; --tile-color: #e78318; --tile-icon-bg: #ffebc7; }
@@ -131,7 +131,7 @@
   background:
     radial-gradient(
       ellipse at 94% 0%,
-      rgb(190 245 229 / 0.35),
+      rgb(232 242 220 / 0.35),
       transparent 27rem
     ),
     radial-gradient(
