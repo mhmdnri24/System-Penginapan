@@ -153,6 +153,30 @@ export async function getRentalFormOptions(actor: RentalActor) {
       orderBy: { fullName: "asc" },
     }),
   ]);
+
+  const roomIds = rooms.map((room) => room.id);
+  const activeRentals = roomIds.length
+    ? await prisma.rental.findMany({
+        where: { organizationId: actor.organizationId, status: "active", roomId: { in: roomIds } },
+        select: {
+          roomId: true,
+          startDate: true,
+          endDate: true,
+          residents: { where: { status: "active" }, select: { id: true } },
+        },
+      })
+    : [];
+  const occupancyByRoom = new Map<string, { startDate: string; endDate: string | null; occupiedResidents: number }[]>();
+  for (const rental of activeRentals) {
+    const periods = occupancyByRoom.get(rental.roomId) ?? [];
+    periods.push({
+      startDate: dateText(rental.startDate)!,
+      endDate: dateText(rental.endDate),
+      occupiedResidents: rental.residents.length,
+    });
+    occupancyByRoom.set(rental.roomId, periods);
+  }
+
   return {
     properties,
     rooms: rooms.map((r) => ({
@@ -160,6 +184,7 @@ export async function getRentalFormOptions(actor: RentalActor) {
       depositAmount: Number(r.depositAmount), capacity: r.capacity,
       propertyId: r.floor.building.propertyId, propertyName: r.floor.building.property.name,
       buildingName: r.floor.building.name, roomTypeName: r.roomType.name,
+      occupancyPeriods: occupancyByRoom.get(r.id) ?? [],
     })),
     residents,
   };
