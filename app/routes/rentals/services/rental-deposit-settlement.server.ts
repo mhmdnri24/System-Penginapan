@@ -69,7 +69,7 @@ export async function listRentalDepositSettlements(organizationId: string) {
     receivedAmount: fromDepositCents(rental.depositReceipts.filter((receipt) => !receipt.voidedAt).reduce((sum, receipt) => sum + amountCents(receipt.amount), 0n)),
     settlement: rental.depositSettlement ? {
       id: rental.depositSettlement.id, number: rental.depositSettlement.settlementNumber,
-      status: rental.depositSettlement.status, receivedAmount: rental.depositSettlement.receivedAmount.toString(),
+      status: rental.depositSettlement.status, requestedById: rental.depositSettlement.requestedById, receivedAmount: rental.depositSettlement.receivedAmount.toString(),
       deductionTotal: rental.depositSettlement.deductionTotal.toString(),
       refundAmount: rental.depositSettlement.refundAmount.toString(), notes: rental.depositSettlement.notes,
       rejectionReason: rental.depositSettlement.rejectionReason,
