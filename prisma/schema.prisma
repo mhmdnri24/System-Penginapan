@@ -96,6 +96,13 @@ enum RefundRequestStatus {
   needs_review
 }
 
+enum DepositSettlementStatus {
+  pending_approval
+  approved
+  rejected
+  paid
+}
+
 enum PaymentMethodType {
   cash
   bank_transfer
@@ -233,6 +240,8 @@ model Organization {
   rentals       Rental[]
   payments      Payment[]
   refundRequests RefundRequest[]
+  depositReceipts RentalDepositReceipt[]
+  depositSettlements RentalDepositSettlement[]
   lockAccounts  LockAccount[]
   activityLogs  ActivityLog[]
   notifications NotificationLog[]
@@ -257,6 +266,11 @@ model User {
   activityLogs ActivityLog[]
   refundsRequested RefundRequest[] @relation("RefundRequestedBy")
   refundsApproved  RefundRequest[] @relation("RefundApprovedBy")
+  depositReceiptsRecorded RentalDepositReceipt[] @relation("DepositReceiptRecordedBy")
+  depositReceiptsVoided RentalDepositReceipt[] @relation("DepositReceiptVoidedBy")
+  depositSettlementsRequested RentalDepositSettlement[] @relation("DepositSettlementRequestedBy")
+  depositSettlementsApproved RentalDepositSettlement[] @relation("DepositSettlementApprovedBy")
+  depositSettlementsPaid RentalDepositSettlement[] @relation("DepositSettlementPaidBy")
 
   @@map("users")
 }
@@ -526,11 +540,88 @@ model Rental {
   residents    RentalResident[]
   invoices     Invoice[]
   accessGrants AccessGrant[]
+  depositReceipts RentalDepositReceipt[]
+  depositSettlement RentalDepositSettlement?
 
   @@unique([organizationId, rentalCode])
   @@index([propertyId, roomId, status])
   @@index([startDate, endDate])
   @@map("rentals")
+}
+
+
+model RentalDepositReceipt {
+  id              String           @id @default(uuid()) @db.Uuid
+  organizationId  String           @db.Uuid
+  rentalId        String           @db.Uuid
+  receiptNumber   String           @unique @db.VarChar(50)
+  idempotencyKey  String           @unique @db.VarChar(120)
+  amount          Decimal          @db.Decimal(15, 2)
+  method          PaymentMethodType
+  referenceNumber String?          @db.VarChar(120)
+  receivedAt      DateTime         @db.Date
+  notes           String?          @db.VarChar(500)
+  recordedById    String           @db.Uuid
+  voidedById      String?          @db.Uuid
+  voidedAt        DateTime?        @db.Timestamptz(6)
+  voidReason      String?          @db.VarChar(500)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  rental       Rental       @relation(fields: [rentalId], references: [id], onDelete: Restrict)
+  recordedBy   User         @relation("DepositReceiptRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  voidedBy     User?        @relation("DepositReceiptVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, receivedAt])
+  @@index([rentalId, receivedAt])
+  @@unique([organizationId, method, referenceNumber], map: "rental_deposit_receipts_org_method_reference_key")
+  @@map("rental_deposit_receipts")
+}
+
+model RentalDepositSettlement {
+  id               String                  @id @default(uuid()) @db.Uuid
+  organizationId   String                  @db.Uuid
+  rentalId         String                  @unique @db.Uuid
+  settlementNumber String                  @unique @db.VarChar(50)
+  status           DepositSettlementStatus @default(pending_approval)
+  receivedAmount   Decimal                 @db.Decimal(15, 2)
+  deductionTotal   Decimal                 @default(0) @db.Decimal(15, 2)
+  refundAmount     Decimal                 @db.Decimal(15, 2)
+  notes            String?                 @db.VarChar(500)
+  requestedById    String                  @db.Uuid
+  approvedById     String?                 @db.Uuid
+  paidById         String?                 @db.Uuid
+  approvedAt       DateTime?               @db.Timestamptz(6)
+  paidAt           DateTime?               @db.Timestamptz(6)
+  payoutMethod     PaymentMethodType?
+  payoutReference  String?                 @db.VarChar(120)
+  rejectionReason  String?                 @db.VarChar(500)
+  createdAt        DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime                @updatedAt @db.Timestamptz(6)
+
+  organization Organization                    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  rental       Rental                          @relation(fields: [rentalId], references: [id], onDelete: Restrict)
+  requestedBy  User                            @relation("DepositSettlementRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy   User?                           @relation("DepositSettlementApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  paidBy       User?                           @relation("DepositSettlementPaidBy", fields: [paidById], references: [id], onDelete: Restrict)
+  deductions   RentalDepositDeduction[]
+
+  @@index([organizationId, status, createdAt])
+  @@map("rental_deposit_settlements")
+}
+
+model RentalDepositDeduction {
+  id           String   @id @default(uuid()) @db.Uuid
+  settlementId String   @db.Uuid
+  category     String   @db.VarChar(60)
+  description  String   @db.VarChar(500)
+  amount       Decimal  @db.Decimal(15, 2)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  settlement RentalDepositSettlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+
+  @@index([settlementId])
+  @@map("rental_deposit_deductions")
 }
 
 model RentalResident {
