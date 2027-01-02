@@ -1,6 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { prisma } from "../../../../lib/db.server";
+import { applyMidtransRefundNotification } from "../../services/payment-refund.server";
 
 const PROVIDER = "midtrans";
 
@@ -284,6 +285,8 @@ function eventFingerprint(payload: MidtransNotification) {
       payload.status_code,
       payload.gross_amount,
       payload.fraud_status ?? "",
+      payload.refund_key ?? "",
+      payload.bank_confirmed_at ?? "",
     ].join("|"))
     .digest("hex");
 }
@@ -444,13 +447,26 @@ export async function processMidtransNotification(payload: MidtransNotification)
       }
     }
 
-      const requiresRefundReview = status === "refund" || status === "partial_refund";
+      const isRefundNotification = status === "refund" || status === "partial_refund";
+      let refundNotificationMatched = false;
+      if (isRefundNotification && payload.refund_key) {
+        const refundResult = await applyMidtransRefundNotification(tx, {
+          paymentId: gateway.paymentId,
+          refundKey: payload.refund_key,
+          refundAmount: payload.refund_amount,
+          bankConfirmedAt: payload.bank_confirmed_at,
+          payload: payload as object,
+        });
+        refundNotificationMatched = refundResult.matched;
+      }
       await tx.paymentWebhook.update({
         where: { id: webhook.id },
         data: {
-          status: requiresRefundReview ? "ignored" : "processed",
+          status: isRefundNotification && !refundNotificationMatched ? "ignored" : "processed",
           processedAt: new Date(),
-          errorMessage: requiresRefundReview ? "Refund notification requires a separately approved refund ledger workflow." : null,
+          errorMessage: isRefundNotification && !refundNotificationMatched
+            ? "Refund notification tidak cocok dengan refund request internal."
+            : null,
         },
       });
     });
