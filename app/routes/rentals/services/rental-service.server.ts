@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma, type RentalStatus } from "../../../generated/prisma/client";
 import { prisma } from "../../../lib/db.server";
 import { generateInitialInvoice } from "../../../modules/billing/services/billing-invoice.server";
