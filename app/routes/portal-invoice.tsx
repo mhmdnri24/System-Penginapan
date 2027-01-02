@@ -60,6 +60,9 @@ export async function action({ request, params }: Route.ActionArgs) {
       method: method as MidtransCorePaymentMethod,
       requestedAmount: amount,
     });
+    if (!result?.paymentId) {
+      return { error: "Transaksi belum dapat dibuat atau sedang diverifikasi. Periksa status tagihan sebelum mencoba kembali." };
+    }
     return redirect(`/portal/pembayaran/${result.paymentId}`);
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Pembayaran tidak dapat dibuat." };
