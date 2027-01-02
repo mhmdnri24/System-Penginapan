@@ -102,7 +102,7 @@ export default function CashPaymentPage({ loaderData }: Route.ComponentProps) {
           </Field>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" loading={busy}>Simpan Pembayaran Cash</Button>
-            <Link to={`/tagihan/${invoice.id}`}><Button type="button" variant="secondary">Batal</Button></Link>
+            <Link to={`/tagihan/${invoice.id}`} className="soft inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold">Batal</Link>
           </div>
         </Form>
       </Card>
