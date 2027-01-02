@@ -67,7 +67,7 @@ export default function ResidentPortalLogin({ loaderData }: Route.ComponentProps
         </div>
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
           {result?.error && <div role="alert" className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{result.error}</div>}
-          <Form method="post" className="space-y-4">
+          <Form method="post" reloadDocument className="space-y-4">
             <input type="hidden" name="returnTo" value={returnTo}/>
             <label className="block text-sm font-medium text-slate-700">Email
               <input name="email" type="email" autoComplete="username" required className="mt-1 h-12 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-emerald-600" placeholder="nama@email.com"/>
