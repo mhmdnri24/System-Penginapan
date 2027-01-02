@@ -58,16 +58,19 @@ export async function loader({ request, params }: RouteArgs) {
 export async function action({ request, params }: RouteArgs) {
   const formData = await request.formData();
   const intent = String(formData.get("intent") ?? "");
-  const actor = {
-    organizationId: (await requirePermission(request, "properties.update")).organization.id,
-    userId: "",
-  };
+  if (intent !== "update-settings" && intent !== "toggle-status") {
+    return data({ ok: false, message: "Aksi tidak dikenal." }, { status: 400 });
+  }
   const auth = await requirePermission(
     request,
     intent === "toggle-status" ? "properties.delete" : "properties.update",
   );
-  actor.organizationId = auth.organization.id;
-  actor.userId = auth.user.id;
+  const actor = {
+    organizationId: auth.organization.id,
+    userId: auth.user.id,
+    ipAddress: request.headers.get("x-forwarded-for") ?? undefined,
+    userAgent: request.headers.get("user-agent") ?? undefined,
+  };
 
   try {
     if (intent === "update-settings") {

@@ -9,6 +9,7 @@ import {
   toDatabaseDate,
   todayInTimezone,
 } from "./billing-calendar.server";
+import type { RoundingMode } from "./billing-pricing.server";
 import {
   calculateInitialRentCharge,
   calculateFinalCycleRentCharge,
@@ -28,9 +29,17 @@ function invoiceNumber(prefix = "INV") {
 function dueOffsetFromSnapshot(snapshot: unknown, fallback: number) {
   if (snapshot && typeof snapshot === "object" && "defaultDueOffsetDays" in snapshot) {
     const value = (snapshot as { defaultDueOffsetDays?: unknown }).defaultDueOffsetDays;
-    if (typeof value === "number" && Number.isInteger(value) && value >= 0) return value;
+    if (typeof value === "number" && Number.isInteger(value) && value >= -15 && value <= 30) return value;
   }
   return fallback;
+}
+
+function roundingModeFromSnapshot(snapshot: unknown): RoundingMode {
+  if (snapshot && typeof snapshot === "object" && "roundingMode" in snapshot) {
+    const value = (snapshot as { roundingMode?: unknown }).roundingMode;
+    if (value === "HALF_UP" || value === "HALF_EVEN" || value === "FLOOR" || value === "CEIL") return value;
+  }
+  return "HALF_UP";
 }
 
 function snapshotFromRental(rental: {
@@ -50,6 +59,7 @@ function snapshotFromRental(rental: {
     minimumChargeDays: rental.minimumChargeDays,
     shortStayMarkupPercent: rental.shortStayMarkupPercent.toString(),
     shortStayMaxDays: rental.shortStayMaxDays,
+    roundingMode: roundingModeFromSnapshot(rental.billingSnapshot),
     source: rental.billingSnapshot ?? "rental_defaults",
   };
 }
@@ -81,6 +91,7 @@ export async function generateInitialInvoice(rentalId: string, issueDate: string
       minimumChargeDays: rental.minimumChargeDays,
       shortStayMarkupPercent: rental.shortStayMarkupPercent.toString(),
       shortStayMaxDays: rental.shortStayMaxDays,
+      roundingMode: roundingModeFromSnapshot(rental.billingSnapshot),
     });
 
     const start = toDatabaseDate(calculation.periodStart);
@@ -251,9 +262,10 @@ export async function generateRecurringInvoice(rentalId: string, billingDate: st
           periodEndExclusive: end,
           billingAnchorDay: rental.billingAnchorDay,
           prorataMethod: rental.prorataMethod,
+          roundingMode: roundingModeFromSnapshot(rental.billingSnapshot),
         })
       : null;
-    const monthlyRent = finalCalculation?.amount ?? calculateRecurringRentCharge(rental.rentalPrice.toString());
+    const monthlyRent = finalCalculation?.amount ?? calculateRecurringRentCharge(rental.rentalPrice.toString(), roundingModeFromSnapshot(rental.billingSnapshot));
     const dueOffset = dueOffsetFromSnapshot(rental.billingSnapshot, rental.property.settings?.defaultDueOffsetDays ?? 0);
     return tx.invoice.create({
       data: {

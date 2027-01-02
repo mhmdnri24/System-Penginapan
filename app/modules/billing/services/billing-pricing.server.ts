@@ -7,6 +7,7 @@ import {
 
 export type ProrataMethod = "actual_calendar_days" | "fixed_30_days";
 export type ShortStayPricingMode = "none" | "markup" | "minimum_days" | "combined";
+export type RoundingMode = "HALF_UP" | "HALF_EVEN" | "FLOOR" | "CEIL";
 
 export type InitialRentCalculationInput = {
   startDate: string | Date;
@@ -18,6 +19,7 @@ export type InitialRentCalculationInput = {
   minimumChargeDays: number;
   shortStayMarkupPercent: number | string;
   shortStayMaxDays: number;
+  roundingMode?: RoundingMode;
 };
 
 export type InitialRentCalculation = {
@@ -55,21 +57,37 @@ function toBasisPoints(percent: number | string): bigint {
   return BigInt(Math.round(value * 100));
 }
 
-function roundHalfUp(numerator: bigint, denominator: bigint): bigint {
+function roundQuotient(numerator: bigint, denominator: bigint, mode: RoundingMode): bigint {
   if (denominator <= 0n) throw new Error("Pembagi perhitungan harus lebih besar dari nol.");
-  return (numerator * 2n + denominator) / (denominator * 2n);
+  const quotient = numerator / denominator;
+  const remainder = numerator % denominator;
+  if (remainder === 0n) return quotient;
+
+  if (mode === "FLOOR") return quotient;
+  if (mode === "CEIL") return quotient + 1n;
+
+  const doubledRemainder = remainder * 2n;
+  if (doubledRemainder < denominator) return quotient;
+  if (doubledRemainder > denominator) return quotient + 1n;
+  if (mode === "HALF_EVEN") return quotient % 2n === 0n ? quotient : quotient + 1n;
+  return quotient + 1n;
 }
 
-function rupiahFromCents(cents: bigint): number {
-  // IDR invoice amount is rounded to whole rupiah (HALF_UP).
-  return Number(roundHalfUp(cents, 100n));
+function rupiahFromCents(cents: bigint, mode: RoundingMode): number {
+  return Number(roundQuotient(cents, 100n, mode));
 }
 
-function roundMonthlyRentByDays(monthlyRentCents: bigint, days: number, denominatorDays: number) {
-  return roundHalfUp(monthlyRentCents * BigInt(days), BigInt(denominatorDays));
+function roundMonthlyRentByDays(
+  monthlyRentCents: bigint,
+  days: number,
+  denominatorDays: number,
+  mode: RoundingMode,
+) {
+  return roundQuotient(monthlyRentCents * BigInt(days), BigInt(denominatorDays), mode);
 }
 
 export function calculateInitialRentCharge(input: InitialRentCalculationInput): InitialRentCalculation {
+  const roundingMode = input.roundingMode ?? "HALF_UP";
   const cycle = nextBillingCycle(input.startDate, input.billingAnchorDay);
   const requestedEnd = input.periodEndExclusive ? new Date(input.periodEndExclusive) : cycle.periodEndExclusive;
   const effectiveEnd = requestedEnd.getTime() < cycle.periodEndExclusive.getTime() ? requestedEnd : cycle.periodEndExclusive;
@@ -82,26 +100,26 @@ export function calculateInitialRentCharge(input: InitialRentCalculationInput): 
     throw new Error("Maksimum short-stay harus sama dengan atau lebih besar dari minimum charge days.");
   }
 
-  // Actual-calendar-days means the actual length of the regular cycle immediately
-  // following the initial stub period. Fixed-30 is an explicit alternative policy.
   const fullCycleDays = cycle.startsOnAnchor
     ? daysBetween(cycle.periodStart, cycle.periodEndExclusive)
     : cycle.cycleDays;
   const denominatorDays = input.prorataMethod === "fixed_30_days" ? 30 : fullCycleDays;
   const monthlyRentCents = toPositiveIntegerAmount(input.monthlyRent);
   const markupBps = toBasisPoints(input.shortStayMarkupPercent);
-  const actualBaseCents = roundMonthlyRentByDays(monthlyRentCents, actualDays, denominatorDays);
+  const actualBaseCents = roundMonthlyRentByDays(monthlyRentCents, actualDays, denominatorDays, roundingMode);
 
   const shortStayEligible = actualDays <= input.shortStayMaxDays;
   const applyMinimum = shortStayEligible &&
     (input.shortStayPricingMode === "minimum_days" || input.shortStayPricingMode === "combined");
   const billableDays = applyMinimum ? Math.max(actualDays, input.minimumChargeDays) : actualDays;
-  const minimumBaseCents = roundMonthlyRentByDays(monthlyRentCents, billableDays, denominatorDays);
+  const minimumBaseCents = roundMonthlyRentByDays(monthlyRentCents, billableDays, denominatorDays, roundingMode);
   const minimumAdjustmentCents = minimumBaseCents - actualBaseCents;
 
   const applyMarkup = shortStayEligible &&
     (input.shortStayPricingMode === "markup" || input.shortStayPricingMode === "combined");
-  const premiumCents = applyMarkup ? roundHalfUp(minimumBaseCents * markupBps, 10_000n) : 0n;
+  const premiumCents = applyMarkup
+    ? roundQuotient(minimumBaseCents * markupBps, 10_000n, roundingMode)
+    : 0n;
   const totalCents = actualBaseCents + minimumAdjustmentCents + premiumCents;
 
   return {
@@ -114,10 +132,10 @@ export function calculateInitialRentCharge(input: InitialRentCalculationInput): 
     denominatorDays,
     shortStayEligible,
     monthlyRent: Number(monthlyRentCents) / 100,
-    rentProrataAmount: rupiahFromCents(actualBaseCents),
-    minimumStayAdjustment: rupiahFromCents(minimumAdjustmentCents),
-    shortStayPremium: rupiahFromCents(premiumCents),
-    totalRentCharge: rupiahFromCents(totalCents),
+    rentProrataAmount: rupiahFromCents(actualBaseCents, roundingMode),
+    minimumStayAdjustment: rupiahFromCents(minimumAdjustmentCents, roundingMode),
+    shortStayPremium: rupiahFromCents(premiumCents, roundingMode),
+    totalRentCharge: rupiahFromCents(totalCents, roundingMode),
     appliedMarkupPercent: applyMarkup ? Number(input.shortStayMarkupPercent) : 0,
     pricingMode: input.shortStayPricingMode,
   };
@@ -129,7 +147,9 @@ export function calculateFinalCycleRentCharge(input: {
   periodEndExclusive: string | Date;
   billingAnchorDay: number;
   prorataMethod: ProrataMethod;
+  roundingMode?: RoundingMode;
 }) {
+  const roundingMode = input.roundingMode ?? "HALF_UP";
   const periodStart = new Date(input.periodStart);
   const periodEndExclusive = new Date(input.periodEndExclusive);
   const fullCycleEnd = nextBillingCycle(periodStart, input.billingAnchorDay).periodEndExclusive;
@@ -140,16 +160,19 @@ export function calculateFinalCycleRentCharge(input: {
   }
   const denominatorDays = input.prorataMethod === "fixed_30_days" ? 30 : cycleDays;
   const monthlyRentCents = toPositiveIntegerAmount(input.monthlyRent);
-  const amountCents = roundMonthlyRentByDays(monthlyRentCents, actualDays, denominatorDays);
+  const amountCents = roundMonthlyRentByDays(monthlyRentCents, actualDays, denominatorDays, roundingMode);
   return {
     actualDays,
     cycleDays,
     denominatorDays,
-    amount: rupiahFromCents(amountCents),
+    amount: rupiahFromCents(amountCents, roundingMode),
   };
 }
 
-export function calculateRecurringRentCharge(monthlyRent: number | string) {
+export function calculateRecurringRentCharge(
+  monthlyRent: number | string,
+  roundingMode: RoundingMode = "HALF_UP",
+) {
   const cents = toPositiveIntegerAmount(monthlyRent);
-  return rupiahFromCents(cents);
+  return rupiahFromCents(cents, roundingMode);
 }
