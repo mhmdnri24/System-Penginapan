@@ -12,10 +12,10 @@ const money = (value: number) => (value / 100).toFixed(2);
 
 function dateOnly(value: Date) { return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate())); }
 
-export async function assessLateFees(asOf = new Date()) {
+export async function assessLateFees(asOf = new Date(), invoiceId?: string) {
   const assessmentDate = dateOnly(asOf);
   const candidates = await prisma.invoice.findMany({
-    where: { status: { in: ["unpaid", "partial", "overdue"] }, dueDate: { lte: assessmentDate } },
+    where: { ...(invoiceId ? { id: invoiceId } : {}), status: { in: ["unpaid", "partial", "overdue"] }, dueDate: { lte: assessmentDate } },
     select: { id: true }, orderBy: { dueDate: "asc" },
   });
   let assessedCount = 0; let skippedCount = 0;
