@@ -45,7 +45,7 @@ test("PostgreSQL grants one concurrent BillingRun lease and fences stale owners"
     );
 
     const [first, second] = await Promise.all([claim(firstToken), claim(secondToken)]);
-    assert.equal(first.rowCount + second.rowCount, 1, "exactly one worker must acquire the lease");
+    assert.equal((first.rowCount ?? 0) + (second.rowCount ?? 0), 1, "exactly one worker must acquire the lease");
 
     const winningToken = first.rowCount === 1 ? firstToken : secondToken;
     const current = await pool.query(`SELECT "leaseToken" FROM ${quotedTable} WHERE id = 1`);
