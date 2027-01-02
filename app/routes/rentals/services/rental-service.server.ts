@@ -259,7 +259,7 @@ export async function activateRental(actor: RentalActor, rentalId: string) {
       if (rental.property.status !== "active" || rental.room.status !== "active") throw new Error("Properti dan kamar harus aktif.");
       const primary = rental.residents.filter((link) => link.isPrimary && link.resident.status === "active");
       if (primary.length !== 1) throw new Error("Sewa harus memiliki tepat satu penghuni utama yang aktif.");
-      const occupied = await tx.rental.count({
+      const occupiedRentals = await tx.rental.findMany({
         where: {
           id: { not: rental.id },
           roomId: rental.roomId,
@@ -267,8 +267,13 @@ export async function activateRental(actor: RentalActor, rentalId: string) {
           startDate: { lt: rental.endDate ?? new Date("9999-12-31T00:00:00.000Z") },
           OR: [{ endDate: null }, { endDate: { gt: rental.startDate } }],
         },
+        select: { residents: { where: { status: "active" }, select: { id: true } } },
       });
-      if (occupied + 1 > rental.room.capacity) throw new Error("Kapasitas kamar tidak mencukupi untuk periode sewa ini.");
+      const occupiedResidents = occupiedRentals.reduce((sum, item) => sum + item.residents.length, 0);
+      const requestedResidents = rental.residents.filter((link) => link.status === "active" && link.resident.status === "active").length;
+      if (occupiedResidents + requestedResidents > rental.room.capacity) {
+        throw new Error("Kapasitas kamar tidak mencukupi untuk periode sewa ini.");
+      }
       await tx.rental.update({ where: { id: rentalId }, data: { status: "active" } });
       await logRental(tx, actor, "rental.activated", rentalId, `Mengaktifkan sewa ${rental.rentalCode}`);
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
